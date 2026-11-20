@@ -1,0 +1,72 @@
+const jwt = require('jsonwebtoken');
+const asyncHandler = require('./asyncHandler');
+const ApiError = require('../utils/apiError');
+const User = require('../models/User');
+
+/**
+ * Protect routes: Verifies JWT token and attaches current user to `req.user`.
+ */
+const protect = asyncHandler(async (req, res, next) => {
+  let token;
+
+  if (
+    req.headers.authorization &&
+    req.headers.authorization.startsWith('Bearer')
+  ) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+
+  if (!token) {
+    return next(
+      new ApiError(401, 'Authentication token missing. Please sign in to access this resource.')
+    );
+  }
+
+  try {
+    const secret = process.env.JWT_SECRET || 'renteasy_dev_jwt_secret_secure_key_12345';
+    const decoded = jwt.verify(token, secret);
+
+    const user = await User.findById(decoded.id);
+    if (!user) {
+      return next(
+        new ApiError(401, 'The account belonging to this token no longer exists.')
+      );
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    return next(
+      new ApiError(401, 'Invalid or expired authentication token. Please sign in again.')
+    );
+  }
+});
+
+/**
+ * Role-Based Access Control (RBAC) Guard.
+ * Restricts access to one or more allowed roles.
+ * @param  {...string} roles - e.g. 'admin', 'provider', 'student'
+ */
+const authorize = (...roles) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return next(new ApiError(401, 'User identity not found in request.'));
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return next(
+        new ApiError(
+          403,
+          `Access denied. Role '${req.user.role}' is not authorized to perform this action.`
+        )
+      );
+    }
+
+    next();
+  };
+};
+
+module.exports = {
+  protect,
+  authorize,
+};

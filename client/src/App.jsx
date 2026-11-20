@@ -1,0 +1,100 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'react-hot-toast';
+import { ThemeProvider } from './context/ThemeContext';
+import { AuthProvider } from './context/AuthContext';
+import RootLayout from './layouts/RootLayout';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
+import ProfilePage from './pages/ProfilePage';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import RoleRoute from './components/common/RoleRoute';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      staleTime: 1000 * 60 * 5, // 5 minutes
+    },
+  },
+});
+
+function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <AuthProvider>
+          <Router>
+            <Routes>
+              <Route path="/" element={<RootLayout />}>
+                <Route index element={<HomePage />} />
+                
+                {/* Auth Routes */}
+                <Route path="login" element={<LoginPage />} />
+                <Route path="register" element={<RegisterPage />} />
+                <Route path="provider/register" element={<RegisterPage />} />
+                <Route path="reset-password/:resetToken" element={<ResetPasswordPage />} />
+                
+                {/* Protected User Profile */}
+                <Route
+                  path="profile"
+                  element={
+                    <ProtectedRoute>
+                      <ProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Role Protected Dashboard Placeholders */}
+                <Route
+                  path="student/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['student', 'admin']}>
+                      <ProfilePage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="provider/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['provider', 'admin']}>
+                      <ProfilePage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="admin/dashboard"
+                  element={
+                    <RoleRoute allowedRoles={['admin']}>
+                      <ProfilePage />
+                    </RoleRoute>
+                  }
+                />
+
+                {/* 404 Catch-All */}
+                <Route
+                  path="*"
+                  element={
+                    <div className="py-24 text-center space-y-3">
+                      <h2 className="text-2xl font-bold dark:text-white">Page Not Found</h2>
+                      <p className="text-slate-500 text-sm">The requested page does not exist.</p>
+                      <a href="/" className="inline-block text-xs font-bold text-brand-blue hover:underline">
+                        Return Home
+                      </a>
+                    </div>
+                  }
+                />
+              </Route>
+            </Routes>
+          </Router>
+          <Toaster position="top-right" />
+        </AuthProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,405 @@
+{
+  "timestamp": "2026-11-20T19:41:37.683Z",
+  "counts": {
+    "users": 3,
+    "subscriptionPlans": 3,
+    "listings": 31,
+    "bookings": 2,
+    "reviews": 1,
+    "communityPosts": 3
+  },
+  "users": [
+    {
+      "id": "6b00a2715a20682686e373d4",
+      "name": "Rahul Deshmukh",
+      "email": "student@renteasy.in",
+      "role": "student"
+    },
+    {
+      "id": "6b00a2715a20682686e373e5",
+      "name": "Suresh Patil",
+      "email": "provider@renteasy.in",
+      "role": "provider"
+    },
+    {
+      "id": "6b00a2715a20682686e373f3",
+      "name": "Pooja Kulkarni",
+      "email": "admin@renteasy.in",
+      "role": "admin"
+    }
+  ],
+  "listings": [
+    {
+      "id": "6b00a2715a20682686e37407",
+      "title": "Sai Krupa Boys Deluxe PG",
+      "category": "pg",
+      "price": 6500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8918,
+        18.6762
+      ],
+      "distanceFromCollege": 0.3
+    },
+    {
+      "id": "6b00a2715a20682686e3740c",
+      "title": "Radha Krishna Girls PG & Coliving",
+      "category": "pg",
+      "price": 7200,
+      "area": "Alandi",
+      "coordinates": [
+        73.8935,
+        18.6749
+      ],
+      "distanceFromCollege": 0.4
+    },
+    {
+      "id": "6b00a2715a20682686e37410",
+      "title": "Green View Executive Boys PG",
+      "category": "pg",
+      "price": 4500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8951,
+        18.6775
+      ],
+      "distanceFromCollege": 0.7
+    },
+    {
+      "id": "6b00a2715a20682686e37413",
+      "title": "Shivaji Coliving & Modern PG",
+      "category": "pg",
+      "price": 8500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8895,
+        18.6732
+      ],
+      "distanceFromCollege": 0.8
+    },
+    {
+      "id": "6b00a2715a20682686e37417",
+      "title": "Shree Ganesh Budget Boys PG",
+      "category": "pg",
+      "price": 3500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8965,
+        18.6721
+      ],
+      "distanceFromCollege": 0.9
+    },
+    {
+      "id": "6b00a2715a20682686e3741a",
+      "title": "Ananya Girls Elite Residency",
+      "category": "pg",
+      "price": 7800,
+      "area": "Alandi",
+      "coordinates": [
+        73.8872,
+        18.6781
+      ],
+      "distanceFromCollege": 1.1
+    },
+    {
+      "id": "6b00a2715a20682686e3741d",
+      "title": "Dighi Hills Coliving for Engineers",
+      "category": "pg",
+      "price": 5800,
+      "area": "Dighi",
+      "coordinates": [
+        73.8789,
+        18.6412
+      ],
+      "distanceFromCollege": 4.2
+    },
+    {
+      "id": "6b00a2715a20682686e37422",
+      "title": "Moshi Pradhikaran Executive PG",
+      "category": "pg",
+      "price": 8900,
+      "area": "Moshi",
+      "coordinates": [
+        73.8542,
+        18.6678
+      ],
+      "distanceFromCollege": 5.1
+    },
+    {
+      "id": "6b00a2715a20682686e37425",
+      "title": "MITAOE Scholars Boys Hostel Partner",
+      "category": "hostel",
+      "price": 6800,
+      "area": "Alandi",
+      "coordinates": [
+        73.8908,
+        18.6759
+      ],
+      "distanceFromCollege": 0.1
+    },
+    {
+      "id": "6b00a2715a20682686e37429",
+      "title": "Indrayani Kanya Chhatralaya (Girls Hostel)",
+      "category": "hostel",
+      "price": 5200,
+      "area": "Alandi",
+      "coordinates": [
+        73.8972,
+        18.6741
+      ],
+      "distanceFromCollege": 0.8
+    },
+    {
+      "id": "6b00a2715a20682686e3742c",
+      "title": "Gurukul Engineering Youth Hostel",
+      "category": "hostel",
+      "price": 6000,
+      "area": "Alandi",
+      "coordinates": [
+        73.894,
+        18.6768
+      ],
+      "distanceFromCollege": 0.6
+    },
+    {
+      "id": "6b00a2715a20682686e37430",
+      "title": "Saraswati Girls Executive Hostel",
+      "category": "hostel",
+      "price": 7500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8901,
+        18.6715
+      ],
+      "distanceFromCollege": 0.9
+    },
+    {
+      "id": "6b00a2715a20682686e37433",
+      "title": "Bhosari Campus Link Boys Hostel",
+      "category": "hostel",
+      "price": 5500,
+      "area": "Bhosari",
+      "coordinates": [
+        73.8421,
+        18.6254
+      ],
+      "distanceFromCollege": 6.8
+    },
+    {
+      "id": "6b00a2715a20682686e37436",
+      "title": "Furnished 1BHK Student Flat Near MITAOE",
+      "category": "flat",
+      "price": 12000,
+      "area": "Alandi",
+      "coordinates": [
+        73.8925,
+        18.677
+      ],
+      "distanceFromCollege": 0.4
+    },
+    {
+      "id": "6b00a2715a20682686e3743a",
+      "title": "Cozy Independent 1RK Studio Room",
+      "category": "room",
+      "price": 6000,
+      "area": "Alandi",
+      "coordinates": [
+        73.8885,
+        18.6728
+      ],
+      "distanceFromCollege": 0.7
+    },
+    {
+      "id": "6b00a2715a20682686e3743d",
+      "title": "Spacious 2BHK Apartment for 4-5 Students",
+      "category": "flat",
+      "price": 15000,
+      "area": "Alandi",
+      "coordinates": [
+        73.8945,
+        18.6752
+      ],
+      "distanceFromCollege": 0.6
+    },
+    {
+      "id": "6b00a2715a20682686e37440",
+      "title": "Budget 1RK Room in Moshi Spine Road",
+      "category": "room",
+      "price": 4800,
+      "area": "Moshi",
+      "coordinates": [
+        73.851,
+        18.665
+      ],
+      "distanceFromCollege": 5.4
+    },
+    {
+      "id": "6b00a2715a20682686e37444",
+      "title": "Annapurna Student Mess & Tiffin Center",
+      "category": "mess",
+      "price": 2400,
+      "area": "Alandi",
+      "coordinates": [
+        73.8915,
+        18.6765
+      ],
+      "distanceFromCollege": 0.2
+    },
+    {
+      "id": "6b00a2715a20682686e37448",
+      "title": "Swad Punjabi & North Indian Mess",
+      "category": "mess",
+      "price": 2800,
+      "area": "Alandi",
+      "coordinates": [
+        73.8942,
+        18.6771
+      ],
+      "distanceFromCollege": 0.5
+    },
+    {
+      "id": "6b00a2715a20682686e3744b",
+      "title": "Kolhapuri Spice & Non-Veg Mess",
+      "category": "mess",
+      "price": 3200,
+      "area": "Alandi",
+      "coordinates": [
+        73.898,
+        18.6738
+      ],
+      "distanceFromCollege": 0.9
+    },
+    {
+      "id": "6b00a2715a20682686e3744e",
+      "title": "Dakshin Swad South Indian & Breakfast Point",
+      "category": "mess",
+      "price": 1500,
+      "area": "Alandi",
+      "coordinates": [
+        73.896,
+        18.6719
+      ],
+      "distanceFromCollege": 0.8
+    },
+    {
+      "id": "6b00a2715a20682686e37451",
+      "title": "HealthyBites Diet & Gym Mess",
+      "category": "mess",
+      "price": 3800,
+      "area": "Alandi",
+      "coordinates": [
+        73.893,
+        18.674
+      ],
+      "distanceFromCollege": 0.5
+    },
+    {
+      "id": "6b00a2715a20682686e37454",
+      "title": "CampusWash Student Express Laundromat",
+      "category": "laundry",
+      "price": 699,
+      "area": "Alandi",
+      "coordinates": [
+        73.891,
+        18.6763
+      ],
+      "distanceFromCollege": 0.2
+    },
+    {
+      "id": "6b00a2715a20682686e37457",
+      "title": "CleanKart Premium Iron & Dry Cleaning",
+      "category": "laundry",
+      "price": 250,
+      "area": "Alandi",
+      "coordinates": [
+        73.895,
+        18.6725
+      ],
+      "distanceFromCollege": 0.7
+    },
+    {
+      "id": "6b00a2715a20682686e3745a",
+      "title": "SpeedWash Self-Service Coin Laundry",
+      "category": "laundry",
+      "price": 120,
+      "area": "Alandi",
+      "coordinates": [
+        73.889,
+        18.6745
+      ],
+      "distanceFromCollege": 0.5
+    },
+    {
+      "id": "6b00a2715a20682686e3745d",
+      "title": "MITAOE Daily Student Express Shuttle",
+      "category": "transport",
+      "price": 1800,
+      "area": "Alandi",
+      "coordinates": [
+        73.8912,
+        18.6756
+      ],
+      "distanceFromCollege": 0.05
+    },
+    {
+      "id": "6b00a2715a20682686e37460",
+      "title": "Alandi Campus Auto Pool & Share Cab",
+      "category": "transport",
+      "price": 30,
+      "area": "Alandi",
+      "coordinates": [
+        73.8968,
+        18.6715
+      ],
+      "distanceFromCollege": 0.8
+    },
+    {
+      "id": "6b00a2715a20682686e37463",
+      "title": "WheelEasy Student Two-Wheeler Rentals",
+      "category": "transport",
+      "price": 2500,
+      "area": "Alandi",
+      "coordinates": [
+        73.8938,
+        18.678
+      ],
+      "distanceFromCollege": 0.6
+    },
+    {
+      "id": "6b00a2715a20682686e37466",
+      "title": "Sanjeevani 24/7 Student Health Clinic & Pharmacy",
+      "category": "healthcare",
+      "price": 200,
+      "area": "Alandi",
+      "coordinates": [
+        73.8948,
+        18.673
+      ],
+      "distanceFromCollege": 0.6
+    },
+    {
+      "id": "6b00a2715a20682686e37469",
+      "title": "Alandi Dental & Eye Care Center",
+      "category": "healthcare",
+      "price": 300,
+      "area": "Alandi",
+      "coordinates": [
+        73.8905,
+        18.6735
+      ],
+      "distanceFromCollege": 0.7
+    },
+    {
+      "id": "6b00a2715a20682686e3746c",
+      "title": "TechnoPrint & Student Stationery Hub",
+      "category": "other",
+      "price": 50,
+      "area": "Alandi",
+      "coordinates": [
+        73.8916,
+        18.676
+      ],
+      "distanceFromCollege": 0.2
+    }
+  ]
+}

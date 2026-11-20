@@ -1,0 +1,248 @@
+# RentEasy — Master Implementation Progress & Feature Checklist
+
+> **Target Launch:** Alandi, Pune (near MITAOE)  
+> **Status:** Phase 0 Completed (Documentation & Architecture Baseline)  
+> **Rule:** Update this document after completing any task or feature.
+
+---
+
+## 📊 High-Level Status Overview
+
+| Phase | Description | Status | Progress |
+| :---: | :--- | :---: | :---: |
+| **Phase 0** | Project Specifications, Rules & Documentation | Completed | 100% |
+| **Phase 1** | Project Setup, Tooling & Monorepo Scaffold | Completed | 100% |
+| **Phase 2** | Authentication, Role-Based Access & User Profiles | Completed | 100% |
+| **Phase 3** | Database Schemas & Core REST API Foundations | Completed | 100% |
+| **Phase 4** | Home Page, Hero Search & Category Exploration | Pending | 0% |
+| **Phase 4** | Home Page, Hero Search & Category Exploration | Pending | 0% |
+| **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | Pending | 0% |
+| **Phase 6** | Listing Details, Media Gallery, Facilities & Availability | Pending | 0% |
+| **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | Pending | 0% |
+| **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Pending | 0% |
+| **Phase 9** | Real-Time Chat (Socket.io) & WhatsApp Click-to-Chat | Pending | 0% |
+| **Phase 10** | Genuine Verified Reviews & Moderation Engine | Pending | 0% |
+| **Phase 11** | Dashboards (Student, Provider, and Admin) | Pending | 0% |
+| **Phase 12** | Provider Monetization & Subscription Plans | Pending | 0% |
+| **Phase 13** | Personalized Recommendations & Community Forum | Pending | 0% |
+| **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Pending | 0% |
+| **Phase 15** | SEO, PWA Offline Support, Accessibility & Dark Mode | Pending | 0% |
+| **Phase 16** | End-to-End Testing, Security Audits & AWS Deployment | Pending | 0% |
+
+---
+
+## 📋 Comprehensive Feature Checklist
+
+### Phase 0: Project Specifications & Architecture [Completed]
+- [x] Create comprehensive `/docs/PROJECT_SPEC.md` covering all product, UX, and technical details.
+- [x] Create `/AGENTS.md` coding rules, structure conventions, and security rules.
+- [x] Create `/docs/PROGRESS.md` master feature checklist and changelog.
+
+---
+
+### Phase 1: Project Setup, Tooling & Monorepo Scaffold [Completed]
+- [x] Initialize Git repository and configure root `.gitignore`.
+- [x] Setup `/client` with Vite, React.js (18+), and Tailwind CSS.
+- [x] Configure Tailwind theme with brand colors: Primary Blue (`#1D4ED8`), Accent Orange (`#F26A2A`), Alert Red (`#C00000`), and Inter font.
+- [x] Setup Lucide React icon library and React Router v6.
+- [x] Setup `/server` with Node.js, Express.js, and nodemon.
+- [x] Configure `cors`, `helmet`, `morgan`, and `dotenv` middleware.
+- [x] Create `.env.example` templates for both `/client` and `/server`.
+- [x] Setup root `package.json` with `concurrently` orchestration.
+- [x] Implement `/api/v1/health` check endpoint, central error handling, and DB fallback.
+- [x] Implement Client dark mode theme toggle, base layout, and fullstack query connection.
+
+---
+
+### Phase 2: Authentication, Role-Based Access & User Profiles [Completed]
+- [x] Implement standard Email + Password registration & login endpoints with Bcrypt password hashing.
+- [x] Implement Google OAuth sign-in & Firebase identity token verification endpoint.
+- [x] Implement Role-Based Access Control (RBAC) middleware (`protect`, `authorize('student', 'provider', 'admin')`).
+- [x] Implement Rate Limiting on authentication endpoints (`authLimiter`, `passwordResetLimiter`).
+- [x] Build User Profile endpoints (`GET /me`, `PUT /profile`, `PUT /change-password`, `POST /saved-listings`).
+- [x] Implement Forgot Password & Reset Password workflow via email token dispatch.
+- [x] Build React `AuthContext` with persistent session (`localStorage`), auto-refresh, and wishlist toggling.
+- [x] Build `ProtectedRoute` and `RoleRoute` client components.
+- [x] Design and build modern split-screen `LoginPage` with one-click seeded demo logins.
+- [x] Design and build split-screen `RegisterPage` with interactive role selector (Student vs Property Host).
+- [x] Build `ProfilePage` with personal details, housing preferences slider, and saved wishlist items.
+- [x] Update Navbar to adapt dynamically to auth state (Sign In/Up vs Avatar menu with Dashboard, Saved, and Logout).
+- [x] Verify all 8 authentication test flows with automated test suite.
+
+---
+
+### Phase 3: Database Schemas & Core REST API Foundations [Completed]
+- [x] Setup MongoDB Atlas connection via Mongoose with resilient retry logic.
+- [x] Define `User` model with student & provider embedded profiles, preferences, and referral codes.
+- [x] Define `Listing` model with 2dsphere GeoJSON spatial coordinates, vacancy counters, and full-text search index.
+- [x] Define `Booking` model with token pricing, commission split, and state machine.
+- [x] Define `Review` model with multi-attribute rating criteria and verified stay links.
+- [x] Define `Conversation` and `Message` models for real-time messaging.
+- [x] Define `SubscriptionPlan` and `Subscription` schemas for provider SaaS tiers.
+- [x] Define `SupportTicket`, `Feedback` (CSAT), `CommunityPost`, `Referral`, and `ActivityLog` schemas.
+- [x] Implement unified API error handler and async request wrapper (`errorHandler.js`, `asyncHandler.js`).
+- [x] Implement request validation middleware (`validate.js`).
+- [x] Build and run comprehensive seed script creating 3 users (student, provider, admin), 31 realistic Alandi/Pune listings, verified bookings, reviews, and subscriptions.
+
+---
+
+### Phase 4: Home Page, Hero Search & Category Exploration
+- [ ] Design high-conversion Hero section with student-friendly tagline.
+- [ ] Build Hero Search bar (Location autocomplete, category picker, budget selector).
+- [ ] Implement Campus Quick-Filter shortcuts (e.g., "Near MITAOE", "Near Alandi Bus Stand").
+- [ ] Build interactive 8-category tile grid:
+  - [ ] PGs (Paying Guest)
+  - [ ] Hostels (Boys / Girls)
+  - [ ] Rooms & Flats (1RK, 1BHK, 2BHK)
+  - [ ] Messes & Tiffins
+  - [ ] Laundry Services
+  - [ ] Transport & Shared Commute
+  - [ ] Healthcare & Clinics
+  - [ ] Other Essential Daily Needs
+- [ ] Create curated carousels ("Top Verified Listings Near MITAOE", "Budget PGs Under ₹5,000").
+- [ ] Build responsive Navbar and Footer with role-specific navigation links.
+
+---
+
+### Phase 5: Listings Engine, Advanced Filters, Sorting & Google Maps
+- [ ] Implement paginated `/api/v1/listings` search endpoint with full-text search and filters.
+- [ ] Build Listings Explore page with desktop sticky sidebar and mobile filter drawer.
+- [ ] Implement dynamic Filter controls:
+  - [ ] Category & Accommodation type (Boys, Girls, Co-ed)
+  - [ ] Interactive Budget Range Slider (₹1,000 – ₹30,000+)
+  - [ ] Facilities Checklist (Wi-Fi, Meals, AC, Attached Bath, Parking, Laundry, Security Guard, CCTV)
+  - [ ] Proximity Radius Slider (Distance from MITAOE campus: 0.5km to 10km)
+  - [ ] "Verified Only" toggle
+- [ ] Implement Sorting options (Price: Low to High, Price: High to Low, Rating, Distance, Newest).
+- [ ] Integrate Google Maps JavaScript API with custom color-coded map markers.
+- [ ] Build seamless List View / Map View switcher with synced card highlight on pin hover.
+
+---
+
+### Phase 6: Listing Details, Media Gallery, Facilities & Availability
+- [ ] Create Listing Detail page (`/listings/:slug`).
+- [ ] Build responsive photo gallery with full-screen lightbox modal.
+- [ ] Display property details: title, address, distance to MITAOE, deposit, and notice period.
+- [ ] Display real-time availability indicator ("Only 2 Beds Left", "Immediate Move-in").
+- [ ] Display Amenity badges and house rules (curfew, guests, smoking).
+- [ ] Embed interactive neighborhood mini-map with nearby bus stops and mess spots.
+- [ ] Add direct action triggers: "Book Now", "Chat with Owner", and "WhatsApp Owner".
+
+---
+
+### Phase 7: Trust & Verification Badge Engine (Admin Workflow)
+- [ ] Build Provider KYC document upload portal (property deeds, utility bills, ID proofs).
+- [ ] Build Admin Verification review desk with document preview and checklist audit.
+- [ ] Implement verification status transitions (`unverified` -> `pending_audit` -> `verified` / `rejected`).
+- [ ] Design prominent blue "RentEasy Verified" badge component across cards and detail pages.
+- [ ] Add tooltips explaining the physical & document verification criteria to students.
+
+---
+
+### Phase 8: Booking Lifecycle & Razorpay Token Payment Gateway
+- [ ] Setup Razorpay SDK in test mode on backend.
+- [ ] Build booking modal allowing students to select room type, move-in date, and view token breakdown.
+- [ ] Implement token calculation: Token Advance (e.g., ₹1,000) minus Platform Commission (₹20 – ₹50).
+- [ ] Implement `/api/v1/bookings/create-order` endpoint.
+- [ ] Integrate Razorpay Checkout modal on the frontend.
+- [ ] Build payment signature verification webhook and save successful booking record.
+- [ ] Implement Provider Booking Management (Approve/Reject booking requests).
+- [ ] Implement automated refund triggering if owner declines or booking times out.
+
+---
+
+### Phase 9: Real-Time Chat (Socket.io) & WhatsApp Integration
+- [ ] Setup Socket.io server with JWT authentication and room handlers.
+- [ ] Build in-app messaging interface between Student and Provider.
+- [ ] Implement live typing indicators, online/offline status, and read receipts.
+- [ ] Create automated system messages for booking events (e.g., "Booking confirmed").
+- [ ] Implement one-click WhatsApp button (`wa.me`) with pre-filled listing inquiries.
+
+---
+
+### Phase 10: Genuine Verified Reviews & Moderation Engine
+- [ ] Implement anti-spam check: only permit review submission for completed bookings or verified stays.
+- [ ] Build multi-criteria review form (Cleanliness, Food, Safety, Amenities, Overall + Photos).
+- [ ] Build Provider single-reply feature to respond publicly to reviews.
+- [ ] Implement Review abuse reporting mechanism with immediate Admin flag queue.
+- [ ] Calculate and update listing aggregate rating and review counts on review creation.
+
+---
+
+### Phase 11: Comprehensive Role-Based Dashboards
+- [ ] **Student Dashboard:**
+  - [ ] "My Bookings" with status tracker (Pending, Approved, Move-in, Cancelled).
+  - [ ] "Saved Listings" (Wishlist management).
+  - [ ] "Recently Viewed" history.
+  - [ ] "My Reviews" management.
+  - [ ] Profile and college roommate preferences editor.
+- [ ] **Provider Dashboard:**
+  - [ ] Listing Manager (Add new listing, edit price/photos, toggle active/pause).
+  - [ ] Real-time Bed/Room Availability inventory updater.
+  - [ ] Incoming Booking Requests with one-click "Accept" or "Decline".
+  - [ ] In-App Chat Inbox.
+  - [ ] Earnings ledger and commission deduction breakdown.
+  - [ ] Subscription status card.
+- [ ] **Admin Dashboard:**
+  - [ ] Listing verification approval desk.
+  - [ ] Review moderation desk.
+  - [ ] User and Provider management (Search, Ban/Unban).
+  - [ ] Platform Financial KPIs: GMV, Total Commissions (₹20-₹50/booking), Subscription MRR.
+  - [ ] Operational KPIs: Active Users, Verified Listings, Conversion Rate, CAC.
+
+---
+
+### Phase 12: Provider Monetization & Subscription Plans
+- [ ] Implement 3 provider tiers: Free (₹0), Basic Partner (₹499/mo), Premium Partner (₹999/mo).
+- [ ] Integrate Razorpay Subscriptions / recurring billing for plans.
+- [ ] Implement featured listing booster (Basic & Premium listings highlighted at top of search).
+- [ ] Apply commission discounts based on active tier (e.g., ₹0 commission for Premium).
+
+---
+
+### Phase 13: Personalized Recommendations & Community Forum
+- [ ] Build recommendation algorithm matching student budget, gender, and college location.
+- [ ] Create "Recommended for You" carousel on Home and Dashboard.
+- [ ] Build Student Community Forum:
+  - [ ] Campus life tips, mess reviews, and transport hacks.
+  - [ ] Student referral program with shareable coupon codes.
+  - [ ] Campus Ambassador badge integration.
+
+---
+
+### Phase 14: Customer Support, Ticketing, CSAT & Notifications
+- [ ] Build Help Center with searchable FAQs (Alandi specific, security deposit rules, booking).
+- [ ] Implement Support Ticket submission form and Admin ticket resolution desk.
+- [ ] Implement automated CSAT survey 48h after move-in ("Did the listing match reality?").
+- [ ] Build real-time in-app notification bell (Socket.io + MongoDB).
+- [ ] Setup transactional emails (SendGrid / Nodemailer) for booking confirmations and receipts.
+
+---
+
+### Phase 15: SEO, PWA Offline Support, Accessibility & Dark Mode
+- [ ] Implement theme toggle: Light Mode and Dark Mode with Tailwind `dark:` classes.
+- [ ] Configure Inter font and test WCAG 2.1 AA accessibility contrast standards.
+- [ ] Add OpenGraph meta tags, canonical URLs, and JSON-LD schema for rental listings.
+- [ ] Configure PWA `manifest.json`, app icons, and offline service worker caching.
+
+---
+
+### Phase 16: End-to-End Testing, Security Audits & AWS Deployment
+- [ ] Write Jest unit tests for commission calculation and booking state transitions.
+- [ ] Write Supertest integration tests for auth guards and listing API endpoints.
+- [ ] Perform security audit: rate limiting, SQL/NoSQL injection, CORS, XSS sanitization.
+- [ ] Prepare Dockerfile and production build scripts for API and Client.
+- [ ] Document AWS Deployment guide (EC2/Elastic Beanstalk for server, S3 + CloudFront for client).
+
+---
+
+## 📝 Activity & Changelog
+
+| Date & Time | Phase | Action / Changes Made | Author |
+| :--- | :---: | :--- | :---: |
+| 2026-11-21 00:15 | Phase 0 | Created `/docs/PROJECT_SPEC.md` covering product vision, user personas, architecture, schemas, and financials. | Agent |
+| 2026-11-21 00:15 | Phase 0 | Created `/AGENTS.md` specifying monorepo structure, naming conventions, zero-code directive, testing, and security rules. | Agent |
+| 2026-11-21 00:16 | Phase 0 | Created `/docs/PROGRESS.md` with granular checklists across 16 implementation phases. | Agent |
+| 2026-11-21 00:32 | Phase 1 | Initialized monorepo (`/client` + `/server`), installed dependencies, configured Tailwind theme + dark mode, central error handler, health check API, and verified concurrent startup. | Agent |
+| 2026-11-21 00:56 | Phase 3 | Designed all 14 Mongoose models with validation & spatial indexes; built and executed seed script (3 users, 31 listings in Alandi/Pune, bookings, reviews, subscriptions); generated ERD artifact. | Agent |
+| 2026-11-21 01:12 | Phase 2 | Built complete Authentication & Authorization: JWT, Bcrypt, RBAC guards, rate limiters, forgot/reset password email, split-screen Login/Register UI, AuthContext, ProtectedRoute/RoleRoute, and verified 8 test cases. | Agent |
