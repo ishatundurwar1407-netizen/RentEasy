@@ -15,8 +15,7 @@
 | **Phase 2** | Authentication, Role-Based Access & User Profiles | Completed | 100% |
 | **Phase 3** | Database Schemas & Core REST API Foundations | Completed | 100% |
 | **Phase 4** | Home Page, Hero Search & Category Exploration | Pending | 0% |
-| **Phase 4** | Home Page, Hero Search & Category Exploration | Pending | 0% |
-| **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | Pending | 0% |
+| **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | In Progress | 60% (Backend 100%) |
 | **Phase 6** | Listing Details, Media Gallery, Facilities & Availability | Pending | 0% |
 | **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | Pending | 0% |
 | **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Pending | 0% |
@@ -105,15 +104,27 @@
 ---
 
 ### Phase 5: Listings Engine, Advanced Filters, Sorting & Google Maps
-- [ ] Implement paginated `/api/v1/listings` search endpoint with full-text search and filters.
+- [x] Implement paginated `/api/v1/listings` search endpoint with full-text search and filters.
+- [x] Implement dynamic Filter controls (Backend API & MongoDB Aggregation Pipeline):
+  - [x] Text search query (`q`) on titles, descriptions, and addresses.
+  - [x] Category & Accommodation type (`boys`, `girls`, `all` / `co-ed`).
+  - [x] Budget range filtering (`minPrice` & `maxPrice`).
+  - [x] Facilities checklist using MongoDB `$all` operator (Wi-Fi, Meals, AC, Attached Bath, Parking, Laundry, Security Guard, CCTV).
+  - [x] Proximity radius calculation using MongoDB `$geoNear` spatial pipeline (latitude, longitude, maxDistance in km, returns `distanceKm`).
+  - [x] "Verified Only" (`verifiedOnly=true`) and "Available Only" (`availableOnly=true`) toggles.
+  - [x] Minimum average rating filter (`minRating`).
+- [x] Implement Sorting options (`price_asc`, `price_desc`, `rating_desc`, `nearest`, `newest`, `popularity`).
+- [x] Implement Listing Detail endpoint (`GET /api/v1/listings/:id`) with:
+  - [x] Automatic view count increment & `ActivityLog` telemetry tracking.
+  - [x] Nearby services discovery (< 1 km radius using `$near` GeoJSON index across complementary service categories).
+  - [x] Similar listings discovery (same category & ±35% price range).
+- [x] Implement Save / Unsave listing toggle (`POST /api/v1/listings/:id/save`) updating user wishlist.
+- [x] Implement real-time Availability endpoints:
+  - [x] `GET /api/v1/listings/:id/availability`: vacancy status & scarcity badge ("Sold Out", "Only X Left!", "Vacancies Available").
+  - [x] `PATCH /api/v1/listings/:id/availability`: provider/admin update broadcasting live `availability_updated` and `room_availability` Socket.io events.
+- [x] Implement Listing CRUD with role authorization (`provider` owned; `admin` override) and Multer image upload support (up to 8 images, 5MB).
+- [x] Verify all 12 test assertions in automated test suite (`npm run test:listings`).
 - [ ] Build Listings Explore page with desktop sticky sidebar and mobile filter drawer.
-- [ ] Implement dynamic Filter controls:
-  - [ ] Category & Accommodation type (Boys, Girls, Co-ed)
-  - [ ] Interactive Budget Range Slider (₹1,000 – ₹30,000+)
-  - [ ] Facilities Checklist (Wi-Fi, Meals, AC, Attached Bath, Parking, Laundry, Security Guard, CCTV)
-  - [ ] Proximity Radius Slider (Distance from MITAOE campus: 0.5km to 10km)
-  - [ ] "Verified Only" toggle
-- [ ] Implement Sorting options (Price: Low to High, Price: High to Low, Rating, Distance, Newest).
 - [ ] Integrate Google Maps JavaScript API with custom color-coded map markers.
 - [ ] Build seamless List View / Map View switcher with synced card highlight on pin hover.
 
@@ -246,3 +257,4 @@
 | 2026-11-21 00:32 | Phase 1 | Initialized monorepo (`/client` + `/server`), installed dependencies, configured Tailwind theme + dark mode, central error handler, health check API, and verified concurrent startup. | Agent |
 | 2026-11-21 00:56 | Phase 3 | Designed all 14 Mongoose models with validation & spatial indexes; built and executed seed script (3 users, 31 listings in Alandi/Pune, bookings, reviews, subscriptions); generated ERD artifact. | Agent |
 | 2026-11-21 01:12 | Phase 2 | Built complete Authentication & Authorization: JWT, Bcrypt, RBAC guards, rate limiters, forgot/reset password email, split-screen Login/Register UI, AuthContext, ProtectedRoute/RoleRoute, and verified 8 test cases. | Agent |
+| 2026-11-21 02:26 | Phase 5 | Built complete Listings Backend: CRUD with Multer image upload (8 images, 5MB), search & multi-filtering (`q`, category, price range, facilities `$all`, gender, verified, available, minRating), MongoDB `$geoNear` spatial pipeline, detail view with nearby services (<1km) & similar listings, save/unsave wishlist, real-time Socket.io availability updater, and verified 12/12 automated test cases (`test:listings`). | Agent |
