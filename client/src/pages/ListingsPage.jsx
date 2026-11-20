@@ -1,91 +1,578 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { 
-  Search, Filter, SlidersHorizontal, MapPin, 
-  ArrowUpDown, ShieldCheck, Sparkles 
+  Search, SlidersHorizontal, Map, Grid, 
+  MapPin, X, ArrowUpDown, ShieldCheck, 
+  ChevronLeft, ChevronRight, Layers, RefreshCw
 } from 'lucide-react';
 import api from '../services/api';
 import ListingCard from '../components/listings/ListingCard';
+import FilterSidebar from '../components/listings/FilterSidebar';
+import MapView from '../components/listings/MapView';
+import CompareDrawer from '../components/listings/CompareDrawer';
 import { SkeletonCard } from '../components/common/Skeleton';
 import EmptyState from '../components/common/EmptyState';
+import { Button } from '../components/common/Button';
+import showToast from '../components/common/Toast';
+
+const MITAOE_COORDS = { lat: 18.6756, lng: 73.8912 };
 
 const ListingsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
-  const categoryParam = searchParams.get('category') || '';
-  const qParam = searchParams.get('q') || '';
-  const sortParam = searchParams.get('sort') || 'popularity';
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['listings', searchParams.toString()],
+  // URL-Synced Filter States
+  const queryParam = searchParams.get('q') || '';
+  const categoryParam = searchParams.get('category') || '';
+  const typesParam = searchParams.get('types') ? searchParams.get('types').split(',') : (categoryParam ? [categoryParam] : []);
+  const locationParam = searchParams.get('location') || 'All Alandi Areas';
+  const minPriceParam = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : 2000;
+  const maxPriceParam = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : 50000;
+  const facilitiesParam = searchParams.get('facilities') ? searchParams.get('facilities').split(',') : [];
+  const genderTypeParam = searchParams.get('genderType') || '';
+  const maxDistanceParam = searchParams.get('maxDistance') ? Number(searchParams.get('maxDistance')) : 5;
+  const verifiedOnlyParam = searchParams.get('verifiedOnly') === 'true';
+  const availableOnlyParam = searchParams.get('availableOnly') === 'true';
+  const minRatingParam = searchParams.get('minRating') || '';
+  const sortParam = searchParams.get('sort') || 'popularity';
+  const pageParam = searchParams.get('page') ? Number(searchParams.get('page')) : 1;
+
+  // Local UI States
+  const [searchInput, setSearchInput] = useState(queryParam);
+  const [viewMode, setViewMode] = useState('split'); // 'list' | 'split' | 'map'
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [hoveredListingId, setHoveredListingId] = useState(null);
+
+  // Compare Feature State (up to 3 listings)
+  const [comparedListings, setComparedListings] = useState([]);
+  const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
+
+  // Debounced Search Input Sync
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (searchInput !== queryParam) {
+        updateQueryParam('q', searchInput.trim());
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  // Sync back if URL changes externally
+  useEffect(() => {
+    setSearchInput(queryParam);
+  }, [queryParam]);
+
+  // Central URL Params Updater
+  const updateQueryParam = (key, value) => {
+    const newParams = new URLSearchParams(searchParams);
+    if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) {
+      newParams.delete(key);
+    } else if (Array.isArray(value)) {
+      newParams.set(key, value.join(','));
+    } else {
+      newParams.set(key, String(value));
+    }
+    // Reset to page 1 on filter changes
+    if (key !== 'page') {
+      newParams.set('page', '1');
+    }
+    setSearchParams(newParams);
+  };
+
+  const resetAllFilters = () => {
+    setSearchInput('');
+    setSearchParams({});
+    showToast.info('All filters have been reset.');
+  };
+
+  const handleSearchArea = (lat, lng) => {
+    const newParams = new URLSearchParams(searchParams);
+    newParams.set('lat', lat.toFixed(5));
+    newParams.set('lng', lng.toFixed(5));
+    newParams.set('page', '1');
+    setSearchParams(newParams);
+    showToast.info('Updated listings around map area.');
+  };
+
+  // Build API Query Parameters
+  const apiParams = useMemo(() => {
+    const params = new URLSearchParams();
+    if (queryParam) params.append('q', queryParam);
+    if (typesParam.length === 1) {
+      params.append('category', typesParam[0]);
+    } else if (typesParam.length > 1) {
+      params.append('types', typesParam.join(','));
+    }
+    if (minPriceParam > 2000) params.append('minPrice', String(minPriceParam));
+    if (maxPriceParam < 50000) params.append('maxPrice', String(maxPriceParam));
+    if (facilitiesParam.length > 0) params.append('facilities', facilitiesParam.join(','));
+    if (genderTypeParam) params.append('genderType', genderTypeParam);
+    if (verifiedOnlyParam) params.append('verifiedOnly', 'true');
+    if (availableOnlyParam) params.append('availableOnly', 'true');
+    if (minRatingParam) params.append('minRating', minRatingParam);
+    
+    // Proximity Spatial Search around MITAOE
+    params.append('lat', String(MITAOE_COORDS.lat));
+    params.append('lng', String(MITAOE_COORDS.lng));
+    if (maxDistanceParam) params.append('maxDistance', String(maxDistanceParam));
+
+    params.append('sort', sortParam);
+    params.append('page', String(pageParam));
+    params.append('limit', '12');
+
+    return params.toString();
+  }, [
+    queryParam, typesParam, minPriceParam, maxPriceParam, 
+    facilitiesParam, genderTypeParam, verifiedOnlyParam, 
+    availableOnlyParam, minRatingParam, maxDistanceParam, 
+    sortParam, pageParam
+  ]);
+
+  // Query Backend Listings API
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['listings', apiParams],
     queryFn: async () => {
-      const res = await api.get(`/listings?${searchParams.toString()}`);
-      return res?.data || { listings: [], total: 0 };
+      const res = await api.get(`/listings?${apiParams}`);
+      return res?.data || { listings: [], total: 0, totalPages: 1 };
     },
     staleTime: 1000 * 60 * 2,
   });
 
   const listings = data?.listings || [];
+  const total = data?.total !== undefined ? data.total : listings.length;
+  const totalPages = data?.totalPages || Math.ceil(total / 12) || 1;
+
+  // Toggle Compare Handler (max 3)
+  const handleCompareToggle = (listing) => {
+    const exists = comparedListings.some((l) => l._id === listing._id);
+    if (exists) {
+      setComparedListings((prev) => prev.filter((l) => l._id !== listing._id));
+    } else {
+      if (comparedListings.length >= 3) {
+        showToast.error('You can compare a maximum of 3 properties at once.');
+        return;
+      }
+      setComparedListings((prev) => [...prev, listing]);
+      showToast.success(`Added "${listing.title}" to compare.`);
+    }
+  };
+
+  // Active Filter Badges Generator
+  const activeFilterChips = useMemo(() => {
+    const chips = [];
+    if (queryParam) {
+      chips.push({ key: 'q', label: `Search: "${queryParam}"`, remove: () => updateQueryParam('q', '') });
+    }
+    if (typesParam.length > 0) {
+      typesParam.forEach((t) => {
+        chips.push({
+          key: `type-${t}`,
+          label: `Type: ${t.toUpperCase()}`,
+          remove: () => updateQueryParam('types', typesParam.filter((item) => item !== t)),
+        });
+      });
+    }
+    if (minPriceParam > 2000 || maxPriceParam < 50000) {
+      chips.push({
+        key: 'price',
+        label: `₹${minPriceParam.toLocaleString()} – ₹${maxPriceParam.toLocaleString()}`,
+        remove: () => {
+          updateQueryParam('minPrice', '');
+          updateQueryParam('maxPrice', '');
+        },
+      });
+    }
+    if (genderTypeParam) {
+      chips.push({ key: 'gender', label: `Gender: ${genderTypeParam}`, remove: () => updateQueryParam('genderType', '') });
+    }
+    if (facilitiesParam.length > 0) {
+      facilitiesParam.forEach((f) => {
+        chips.push({
+          key: `fac-${f}`,
+          label: f.replace('-', ' '),
+          remove: () => updateQueryParam('facilities', facilitiesParam.filter((item) => item !== f)),
+        });
+      });
+    }
+    if (verifiedOnlyParam) {
+      chips.push({ key: 'verified', label: 'Verified Only', remove: () => updateQueryParam('verifiedOnly', '') });
+    }
+    if (availableOnlyParam) {
+      chips.push({ key: 'available', label: 'Vacancies Only', remove: () => updateQueryParam('availableOnly', '') });
+    }
+    if (minRatingParam) {
+      chips.push({ key: 'rating', label: `Rating ≥ ${minRatingParam}★`, remove: () => updateQueryParam('minRating', '') });
+    }
+    return chips;
+  }, [queryParam, typesParam, minPriceParam, maxPriceParam, genderTypeParam, facilitiesParam, verifiedOnlyParam, availableOnlyParam, minRatingParam]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-brand-blue uppercase tracking-wider mb-1">
-            <MapPin className="w-4 h-4 text-brand-orange" />
-            <span>Alandi, Pune (Near MITAOE)</span>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      
+      {/* ======================================================== */}
+      {/* 1. TOP HEADER & QUICK CONTROLS BAR                       */}
+      {/* ======================================================== */}
+      <div className="space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          
+          {/* Breadcrumb & Title */}
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold text-brand-blue uppercase tracking-wider mb-1">
+              <MapPin className="w-3.5 h-3.5 text-brand-orange" />
+              <span>Alandi & Pune Campus Area (Near MITAOE)</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+              Student Housing & Essential Services
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              Showing <span className="font-bold text-slate-900 dark:text-white">{total}</span> verified stays & local partners
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-            {categoryParam ? `Explore ${categoryParam.toUpperCase()}s & Stays` : 'Explore Student Stays & Services'}
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Showing {listings.length} verified listings around campus
-          </p>
+
+          {/* Right Action Switchers */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            
+            {/* Mobile Filter Button */}
+            <button
+              type="button"
+              onClick={() => setIsMobileFilterOpen(true)}
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-blue text-white text-xs font-bold shadow-xs"
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Filters</span>
+              {activeFilterChips.length > 0 && (
+                <span className="w-4 h-4 rounded-full bg-brand-orange text-white text-[10px] flex items-center justify-center font-bold">
+                  {activeFilterChips.length}
+                </span>
+              )}
+            </button>
+
+            {/* View Mode Toggle (List / Split / Map) */}
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors ${
+                  viewMode === 'list' 
+                    ? 'bg-white dark:bg-slate-900 text-brand-blue shadow-xs' 
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+                title="List View Only"
+              >
+                <Grid className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Grid</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('split')}
+                className={`hidden md:flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors ${
+                  viewMode === 'split' 
+                    ? 'bg-white dark:bg-slate-900 text-brand-blue shadow-xs' 
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+                title="Split Map & Grid View"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Split Map</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('map')}
+                className={`flex items-center gap-1 px-3 py-1.5 rounded-lg transition-colors ${
+                  viewMode === 'map' 
+                    ? 'bg-white dark:bg-slate-900 text-brand-blue shadow-xs' 
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900'
+                }`}
+                title="Full Map View"
+              >
+                <Map className="w-3.5 h-3.5" />
+                <span>Map</span>
+              </button>
+            </div>
+
+            {/* Sort Selector Dropdown */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+              <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                value={sortParam}
+                onChange={(e) => updateQueryParam('sort', e.target.value)}
+                className="bg-transparent font-bold text-slate-800 dark:text-slate-200 focus:outline-none cursor-pointer"
+              >
+                <option value="popularity">Most Popular</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="rating_desc">Highest Rated</option>
+                <option value="nearest">Nearest to MITAOE</option>
+                <option value="newest">Newest First</option>
+              </select>
+            </div>
+
+          </div>
+
         </div>
 
-        {/* Sort Selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500">Sort by:</span>
-          <select
-            value={sortParam}
-            onChange={(e) => {
-              const newParams = new URLSearchParams(searchParams);
-              newParams.set('sort', e.target.value);
-              setSearchParams(newParams);
-            }}
-            className="text-xs font-bold px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-blue"
-          >
-            <option value="popularity">Most Popular</option>
-            <option value="price_asc">Price: Low to High</option>
-            <option value="price_desc">Price: High to Low</option>
-            <option value="rating_desc">Highest Rated</option>
-            <option value="nearest">Nearest to Campus</option>
-          </select>
+        {/* Search Bar & Active Filter Chips */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search by title, location or amenity (e.g. Boys PG, AC, Veg Mess)..."
+              className="w-full pl-10 pr-9 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-blue"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput('')}
+                className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {activeFilterChips.length > 0 && (
+            <button
+              type="button"
+              onClick={resetAllFilters}
+              className="text-xs font-bold text-brand-orange hover:underline shrink-0"
+            >
+              Clear All ({activeFilterChips.length})
+            </button>
+          )}
         </div>
+
+        {/* Active Filter Tags */}
+        {activeFilterChips.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            {activeFilterChips.map((chip) => (
+              <span
+                key={chip.key}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-900 text-brand-blue dark:text-blue-300 text-xs font-semibold"
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={chip.remove}
+                  aria-label={`Remove filter ${chip.label}`}
+                  className="hover:text-red-600 transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Grid of Listings */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <SkeletonCard key={i} />
-          ))}
+      {/* ======================================================== */}
+      {/* 2. MAIN LAYOUT: SIDEBAR + RESULTS / MAP                   */}
+      {/* ======================================================== */}
+      <div className="flex gap-6 lg:gap-8 items-start relative">
+        
+        {/* Desktop Sticky Sidebar Filter */}
+        <aside className="hidden lg:block w-72 shrink-0 sticky top-24 max-h-[calc(100vh-120px)]">
+          <FilterSidebar
+            filters={{
+              types: typesParam,
+              location: locationParam,
+              minPrice: minPriceParam,
+              maxPrice: maxPriceParam,
+              facilities: facilitiesParam,
+              genderType: genderTypeParam,
+              maxDistance: maxDistanceParam,
+              verifiedOnly: verifiedOnlyParam,
+              availableOnly: availableOnlyParam,
+              minRating: minRatingParam,
+            }}
+            onFilterChange={updateQueryParam}
+            onResetFilters={resetAllFilters}
+            totalResults={total}
+          />
+        </aside>
+
+        {/* Results Area */}
+        <div className="flex-1 min-w-0 space-y-6">
+          
+          {/* VIEW MODE: FULL MAP */}
+          {viewMode === 'map' ? (
+            <div className="h-[700px] w-full relative">
+              <MapView
+                listings={listings}
+                hoveredListingId={hoveredListingId}
+                onListingHover={setHoveredListingId}
+                onSearchArea={handleSearchArea}
+                className="h-full"
+              />
+            </div>
+          ) : viewMode === 'split' ? (
+            /* VIEW MODE: SPLIT GRID + MAP */
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+              
+              {/* Listings Grid (7 cols) */}
+              <div className="xl:col-span-7 space-y-6">
+                {isLoading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    {Array.from({ length: 6 }).map((_, i) => (
+                      <SkeletonCard key={i} />
+                    ))}
+                  </div>
+                ) : listings.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+                    {listings.map((listing) => (
+                      <ListingCard
+                        key={listing._id}
+                        listing={listing}
+                        isCompared={comparedListings.some((l) => l._id === listing._id)}
+                        onCompareToggle={handleCompareToggle}
+                        onMouseEnter={() => setHoveredListingId(listing._id)}
+                        onMouseLeave={() => setHoveredListingId(null)}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No matching student housing found"
+                    description="Try adjusting your budget or facilities filters to see more results around MITAOE campus."
+                    actionLabel="Reset Filters"
+                    onAction={resetAllFilters}
+                  />
+                )}
+              </div>
+
+              {/* Sticky Map Beside Grid (5 cols) */}
+              <div className="hidden xl:block xl:col-span-5 sticky top-24 h-[calc(100vh-120px)]">
+                <MapView
+                  listings={listings}
+                  hoveredListingId={hoveredListingId}
+                  onListingHover={setHoveredListingId}
+                  onSearchArea={handleSearchArea}
+                  className="h-full"
+                />
+              </div>
+
+            </div>
+          ) : (
+            /* VIEW MODE: PURE GRID (3 or 4 cols) */
+            <div className="space-y-6">
+              {isLoading ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {Array.from({ length: 9 }).map((_, i) => (
+                    <SkeletonCard key={i} />
+                  ))}
+                </div>
+              ) : listings.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {listings.map((listing) => (
+                    <ListingCard
+                      key={listing._id}
+                      listing={listing}
+                      isCompared={comparedListings.some((l) => l._id === listing._id)}
+                      onCompareToggle={handleCompareToggle}
+                      onMouseEnter={() => setHoveredListingId(listing._id)}
+                      onMouseLeave={() => setHoveredListingId(null)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  title="No matching student housing found"
+                  description="Try adjusting your budget or facilities filters to see more results around MITAOE campus."
+                  actionLabel="Reset Filters"
+                  onAction={resetAllFilters}
+                />
+              )}
+            </div>
+          )}
+
+          {/* Pagination Controls */}
+          {totalPages > 1 && (
+            <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-xs text-slate-500 font-medium">
+                Page <span className="font-bold text-slate-900 dark:text-white">{pageParam}</span> of {totalPages}
+              </span>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pageParam <= 1}
+                  onClick={() => updateQueryParam('page', pageParam - 1)}
+                  icon={ChevronLeft}
+                >
+                  Previous
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={pageParam >= totalPages}
+                  onClick={() => updateQueryParam('page', pageParam + 1)}
+                  icon={ChevronRight}
+                  iconPosition="right"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+
         </div>
-      ) : listings.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {listings.map((listing) => (
-            <ListingCard key={listing._id} listing={listing} />
-          ))}
+
+      </div>
+
+      {/* ======================================================== */}
+      {/* 3. MOBILE FILTER SLIDE-OVER DRAWER                       */}
+      {/* ======================================================== */}
+      {isMobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          {/* Backdrop */}
+          <div
+            onClick={() => setIsMobileFilterOpen(false)}
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs"
+          />
+
+          {/* Slide-over Drawer */}
+          <div className="relative w-full max-w-xs bg-white dark:bg-slate-900 ml-auto h-full shadow-2xl flex flex-col z-10 animate-in slide-in-from-right duration-200">
+            <FilterSidebar
+              filters={{
+                types: typesParam,
+                location: locationParam,
+                minPrice: minPriceParam,
+                maxPrice: maxPriceParam,
+                facilities: facilitiesParam,
+                genderType: genderTypeParam,
+                maxDistance: maxDistanceParam,
+                verifiedOnly: verifiedOnlyParam,
+                availableOnly: availableOnlyParam,
+                minRating: minRatingParam,
+              }}
+              onFilterChange={updateQueryParam}
+              onResetFilters={resetAllFilters}
+              onClose={() => setIsMobileFilterOpen(false)}
+              isMobile={true}
+              totalResults={total}
+            />
+          </div>
         </div>
-      ) : (
-        <EmptyState
-          title="No listings match your search"
-          description="Try broadening your category or budget filters to find student housing near MITAOE."
-          actionLabel="Clear Filters"
-          onAction={() => setSearchParams({})}
-        />
       )}
+
+      {/* ======================================================== */}
+      {/* 4. SIDE-BY-SIDE PROPERTY COMPARISON DRAWER & MODAL       */}
+      {/* ======================================================== */}
+      <CompareDrawer
+        comparedListings={comparedListings}
+        onRemoveListing={(id) => setComparedListings((prev) => prev.filter((l) => l._id !== id))}
+        onClearAll={() => setComparedListings([])}
+        isOpen={isCompareModalOpen}
+        onOpen={() => setIsCompareModalOpen(true)}
+        onClose={() => setIsCompareModalOpen(false)}
+      />
+
     </div>
   );
 };

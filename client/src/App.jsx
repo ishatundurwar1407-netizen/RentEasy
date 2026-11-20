@@ -11,6 +11,7 @@ import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 import ListingsPage from './pages/ListingsPage';
+import ListingDetailPage from './pages/ListingDetailPage';
 import CommunityPage from './pages/CommunityPage';
 import AboutPage from './pages/AboutPage';
 import ProtectedRoute from './components/common/ProtectedRoute';
@@ -37,6 +38,7 @@ function App() {
                 
                 {/* Discovery & Listings Routes */}
                 <Route path="listings" element={<ListingsPage />} />
+                <Route path="listings/:id" element={<ListingDetailPage />} />
                 <Route path="community" element={<CommunityPage />} />
                 <Route path="about" element={<AboutPage />} />
 

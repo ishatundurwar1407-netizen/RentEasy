@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   Heart, MapPin, Wifi, Utensils, Wind, ShieldCheck, 
-  Sparkles, Bed, ArrowRight, Eye, CheckCircle2 
+  Sparkles, Bed, ArrowRight, Eye, CheckCircle2, CheckSquare, Square
 } from 'lucide-react';
 import { Card } from '../common/Card';
 import { Badge, VerifiedBadge } from '../common/Badge';
@@ -10,10 +10,18 @@ import Rating from '../common/Rating';
 import { useAuth } from '../../context/AuthContext';
 
 /**
- * RentEasy High-Conversion Listing Card
+ * RentEasy High-Conversion Listing Card with Wishlist, Compare Checkbox & Map Sync
  */
-export const ListingCard = ({ listing, className = '' }) => {
-  const { user, isSaved, toggleWishlist, isAuthenticated } = useAuth();
+export const ListingCard = ({ 
+  listing, 
+  className = '', 
+  isCompared = false, 
+  onCompareToggle, 
+  showCompare = true,
+  onMouseEnter,
+  onMouseLeave
+}) => {
+  const { isSaved, toggleWishlist } = useAuth();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   if (!listing) return null;
@@ -28,6 +36,14 @@ export const ListingCard = ({ listing, className = '' }) => {
     e.preventDefault();
     e.stopPropagation();
     toggleWishlist(listing._id);
+  };
+
+  const handleCompareClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (onCompareToggle) {
+      onCompareToggle(listing);
+    }
   };
 
   const getCategoryLabel = (cat) => {
@@ -46,13 +62,20 @@ export const ListingCard = ({ listing, className = '' }) => {
   return (
     <Card
       hoverable
-      className={`group flex flex-col h-full overflow-hidden border border-slate-200 dark:border-slate-800 ${className}`}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      className={`group flex flex-col h-full overflow-hidden border border-slate-200 dark:border-slate-800 transition-all ${
+        isCompared ? 'ring-2 ring-brand-blue shadow-soft' : ''
+      } ${className}`}
     >
       {/* Thumbnail & Overlays */}
-      <div className="relative aspect-16/10 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+      <div className="relative h-48 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
         <img
           src={images[activeImageIndex]}
           alt={listing.title}
+          onError={(e) => {
+            e.target.style.display = 'none';
+          }}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
           loading="lazy"
         />
@@ -60,7 +83,7 @@ export const ListingCard = ({ listing, className = '' }) => {
         {/* Gradient Shadow Top */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
 
-        {/* Top Badges */}
+        {/* Top Badges & Actions */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
           <div className="flex items-center gap-1.5 pointer-events-auto">
             <span className="text-[11px] font-bold uppercase tracking-wide bg-slate-900/80 backdrop-blur-md text-white px-2.5 py-1 rounded-lg">
@@ -72,24 +95,43 @@ export const ListingCard = ({ listing, className = '' }) => {
             )}
           </div>
 
-          {/* Heart Save Button */}
-          <button
-            type="button"
-            onClick={handleWishlistClick}
-            aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
-            className="pointer-events-auto p-2 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-500 shadow-md transition-all active:scale-90"
-          >
-            <Heart
-              className={`w-4 h-4 transition-colors ${
-                saved ? 'fill-rose-500 text-rose-500' : ''
-              }`}
-            />
-          </button>
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            {/* Compare Checkbox Trigger */}
+            {showCompare && (
+              <button
+                type="button"
+                onClick={handleCompareClick}
+                aria-label={isCompared ? 'Remove from comparison' : 'Add to compare'}
+                className={`flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold backdrop-blur-md transition-all shadow-md ${
+                  isCompared
+                    ? 'bg-brand-blue text-white ring-2 ring-white'
+                    : 'bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 hover:text-brand-blue'
+                }`}
+              >
+                {isCompared ? <CheckSquare className="w-3.5 h-3.5" /> : <Square className="w-3.5 h-3.5" />}
+                <span className="hidden sm:inline">Compare</span>
+              </button>
+            )}
+
+            {/* Heart Save Button */}
+            <button
+              type="button"
+              onClick={handleWishlistClick}
+              aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+              className="p-2 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-500 shadow-md transition-all active:scale-90"
+            >
+              <Heart
+                className={`w-4 h-4 transition-colors ${
+                  saved ? 'fill-rose-500 text-rose-500' : ''
+                }`}
+              />
+            </button>
+          </div>
         </div>
 
         {/* Bottom Distance & Scarcity Pill Overlay */}
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white z-10">
-          <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-md font-medium">
+          <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-md font-medium text-[11px]">
             <MapPin className="w-3.5 h-3.5 text-brand-orange" />
             <span>
               {listing.distanceFromCollege !== undefined 

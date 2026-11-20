@@ -15,9 +15,9 @@
 | **Phase 2** | Authentication, Role-Based Access & User Profiles | Completed | 100% |
 | **Phase 3** | Database Schemas & Core REST API Foundations | Completed | 100% |
 | **Phase 4** | Home Page, Hero Search & Category Exploration | Completed | 100% |
-| **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | In Progress | 60% (Backend 100%) |
-| **Phase 6** | Listing Details, Media Gallery, Facilities & Availability | Pending | 0% |
-| **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | Pending | 0% |
+| **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | Completed | 100% |
+| **Phase 6** | Listing Details, Media Gallery, Facilities & Availability | Completed | 100% |
+| **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | In Progress | 10% |
 | **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Pending | 0% |
 | **Phase 9** | Real-Time Chat (Socket.io) & WhatsApp Click-to-Chat | Pending | 0% |
 | **Phase 10** | Genuine Verified Reviews & Moderation Engine | Pending | 0% |
@@ -102,7 +102,7 @@
 
 ---
 
-### Phase 5: Listings Engine, Advanced Filters, Sorting & Google Maps
+### Phase 5: Listings Engine, Advanced Filters, Sorting & Google Maps [Completed]
 - [x] Implement paginated `/api/v1/listings` search endpoint with full-text search and filters.
 - [x] Implement dynamic Filter controls (Backend API & MongoDB Aggregation Pipeline):
   - [x] Text search query (`q`) on titles, descriptions, and addresses.
@@ -123,20 +123,30 @@
   - [x] `PATCH /api/v1/listings/:id/availability`: provider/admin update broadcasting live `availability_updated` and `room_availability` Socket.io events.
 - [x] Implement Listing CRUD with role authorization (`provider` owned; `admin` override) and Multer image upload support (up to 8 images, 5MB).
 - [x] Verify all 12 test assertions in automated test suite (`npm run test:listings`).
-- [ ] Build Listings Explore page with desktop sticky sidebar and mobile filter drawer.
-- [ ] Integrate Google Maps JavaScript API with custom color-coded map markers.
-- [ ] Build seamless List View / Map View switcher with synced card highlight on pin hover.
+- [x] Build Listings Explore page with desktop sticky sidebar and mobile filter drawer (`FilterSidebar.jsx`).
+- [x] Integrate interactive Leaflet map with custom color-coded price markers, MITAOE campus pin, and interactive popups (`MapView.jsx`).
+- [x] Build seamless Grid / Split Map / Full Map view switcher with synced card and map pin hover highlight.
+- [x] Build Compare feature with floating badge dock and side-by-side modal comparison matrix (`CompareDrawer.jsx`).
+- [x] Verify live integration with headless Chrome desktop and mobile viewport screenshots.
 
 ---
 
-### Phase 6: Listing Details, Media Gallery, Facilities & Availability
-- [ ] Create Listing Detail page (`/listings/:slug`).
-- [ ] Build responsive photo gallery with full-screen lightbox modal.
-- [ ] Display property details: title, address, distance to MITAOE, deposit, and notice period.
-- [ ] Display real-time availability indicator ("Only 2 Beds Left", "Immediate Move-in").
-- [ ] Display Amenity badges and house rules (curfew, guests, smoking).
-- [ ] Embed interactive neighborhood mini-map with nearby bus stops and mess spots.
-- [ ] Add direct action triggers: "Book Now", "Chat with Owner", and "WhatsApp Owner".
+### Phase 6: Listing Details, Media Gallery, Facilities & Availability [Completed]
+- [x] Create Listing Detail page (`/listings/:id` in `client/src/pages/ListingDetailPage.jsx`).
+- [x] Build responsive photo gallery (`ListingGallery.jsx`) with 5-photo desktop grid, mobile carousel, and full-screen lightbox modal with ESC & keyboard arrows.
+- [x] Display property details: title, verified badge, address, distance to MITAOE, deposit, notice period, and furnishing overview.
+- [x] Display real-time availability indicator & scarcity alerts ("High Demand: Only X Beds Left!", "Immediate Move-in").
+- [x] Display Amenities & Facilities grid (`AmenitiesGrid.jsx`) categorized into Living Essentials, Room Comforts, Dining, and Safety Perks.
+- [x] Display House Rules & Campus Policies (`RulesAndPolicies.jsx`): Curfew timings, visitor rules, smoking prohibition, and notice period.
+- [x] Embed interactive neighborhood mini-map (`NeighborhoodMap.jsx`) with MITAOE campus pin, 1km proximity radius, and clickable nearby service markers (Messes, Laundry, Transit, Clinics).
+- [x] Build stay-verified student reviews section (`ReviewsSection.jsx`) with 5-attribute rating scorecard, verified tenant badges, and owner reply threads.
+- [x] Add direct action triggers:
+  - [x] "Book Now (Token ₹1,000)": Token bed reservation drawer (`BookingDrawer.jsx`) with fee breakdown (rent, deposit, ₹35 platform fee, ₹1,000 advance), stay duration selector, and escrow refund guarantee.
+  - [x] "Chat Host": Direct in-app inquiry modal (`InquiryModal.jsx`) with one-click quick question chips.
+  - [x] "WhatsApp Host": Direct click-to-chat integration with pre-filled inquiry text.
+- [x] Render Similar Listings carousel (matching category and budget).
+- [x] Build mobile sticky bottom reservation dock.
+- [x] Verify live integration with headless Chrome desktop, mobile, and booking drawer screenshots.
 
 ---
 
@@ -258,3 +268,5 @@
 | 2026-11-21 01:12 | Phase 2 | Built complete Authentication & Authorization: JWT, Bcrypt, RBAC guards, rate limiters, forgot/reset password email, split-screen Login/Register UI, AuthContext, ProtectedRoute/RoleRoute, and verified 8 test cases. | Agent |
 | 2026-11-21 02:26 | Phase 5 | Built complete Listings Backend: CRUD with Multer image upload (8 images, 5MB), search & multi-filtering (`q`, category, price range, facilities `$all`, gender, verified, available, minRating), MongoDB `$geoNear` spatial pipeline, detail view with nearby services (<1km) & similar listings, save/unsave wishlist, real-time Socket.io availability updater, and verified 12/12 automated test cases (`test:listings`). | Agent |
 | 2026-11-21 03:45 | Phase 4 | Built Frontend Design System (8 reusable components: Button, Card, Badge, Rating, Modal, Skeleton, Toast, EmptyState) and complete 9-section Home Page matching approved UI mockup. Verified mobile and desktop responsive views with browser screenshots. | Agent |
+| 2026-11-21 04:10 | Phase 5 | Built complete Listings Explore Page (`/listings`): multi-filter sidebar (`FilterSidebar.jsx`), interactive Leaflet map with custom price markers & MITAOE pin (`MapView.jsx`), 3-way view switcher (Grid, Split Map, Full Map), compare matrix drawer (`CompareDrawer.jsx`), URL query syncing, and verified live integration with headless Chrome screenshots. | Agent |
+| 2026-11-21 04:22 | Phase 6 | Built complete Listing Detail Page (`/listings/:id`): responsive 5-grid photo gallery with lightbox (`ListingGallery.jsx`), live scarcity alerts, categorized amenities (`AmenitiesGrid.jsx`), house rules (`RulesAndPolicies.jsx`), neighborhood mini-map with nearby services (`NeighborhoodMap.jsx`), stay-verified reviews (`ReviewsSection.jsx`), token advance reservation drawer (`BookingDrawer.jsx`), in-app inquiry modal (`InquiryModal.jsx`), WhatsApp click-to-chat, similar listings, and mobile sticky booking bar. Verified with headless Chrome screenshots. | Agent |

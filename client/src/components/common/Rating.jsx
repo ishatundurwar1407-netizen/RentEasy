@@ -83,4 +83,12 @@ export const Rating = ({
   );
 };
 
+export const RatingStars = ({ rating = 0, size = 'sm', className = '' }) => (
+  <Rating value={rating} size={size} showBadge={false} showCount={false} className={className} />
+);
+
+export const RatingScore = ({ rating = 0, size = 'md', className = '' }) => (
+  <Rating value={rating} size={size} showBadge={true} showCount={false} className={className} />
+);
+
 export default Rating;
