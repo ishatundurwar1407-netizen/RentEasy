@@ -56,8 +56,9 @@ app.get('/', (req, res) => {
   });
 });
 
-// 6. API v1 Routes
+// 6. API Routes (/api and /api/v1)
 app.use('/api/v1', apiRoutes);
+app.use('/api', apiRoutes);
 
 // 7. 404 Route Catch-all
 app.use('*', (req, res, next) => {

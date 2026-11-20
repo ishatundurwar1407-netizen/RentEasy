@@ -1,0 +1,647 @@
+const Listing = require('../models/Listing');
+const Review = require('../models/Review');
+const User = require('../models/User');
+const ActivityLog = require('../models/ActivityLog');
+const asyncHandler = require('../middleware/asyncHandler');
+const ApiError = require('../utils/apiError');
+const ApiResponse = require('../utils/apiResponse');
+const { processUploadedImages } = require('../utils/fileUpload');
+
+// Default landmark: MITAOE Alandi coordinates [longitude, latitude]
+const MITAOE_COORDINATES = [73.8912, 18.6756];
+
+/**
+ * Helper to build matching query for both find and $geoNear.
+ */
+const buildMatchQuery = (queryParams) => {
+  const {
+    q,
+    category,
+    minPrice,
+    maxPrice,
+    genderType,
+    facilities,
+    verifiedOnly,
+    availableOnly,
+    minRating,
+  } = queryParams;
+
+  const match = { status: 'active' };
+
+  // 1. Text Search across title, description, area, address, facilities
+  if (q) {
+    match.$or = [
+      { title: { $regex: q, $options: 'i' } },
+      { description: { $regex: q, $options: 'i' } },
+      { area: { $regex: q, $options: 'i' } },
+      { address: { $regex: q, $options: 'i' } },
+      { facilities: { $in: [new RegExp(q, 'i')] } },
+    ];
+  }
+
+  // 2. Category
+  if (category && category !== 'all') {
+    match.category = category;
+  }
+
+  // 3. Price Range
+  if (minPrice !== undefined || maxPrice !== undefined) {
+    match.price = {};
+    if (minPrice !== undefined) match.price.$gte = Number(minPrice);
+    if (maxPrice !== undefined) match.price.$lte = Number(maxPrice);
+  }
+
+  // 4. Gender Type
+  if (genderType && genderType !== 'all') {
+    match.genderType = { $in: [genderType, 'all'] };
+  }
+
+  // 5. Verification Filter
+  if (verifiedOnly === 'true' || verifiedOnly === true) {
+    match.verificationStatus = 'verified';
+  }
+
+  // 6. Available Units Only
+  if (availableOnly === 'true' || availableOnly === true) {
+    match.availableUnits = { $gt: 0 };
+  }
+
+  // 7. Minimum Rating
+  if (minRating) {
+    match.avgRating = { $gte: Number(minRating) };
+  }
+
+  // 8. Facilities (all must be present)
+  if (facilities) {
+    const facilitiesList = Array.isArray(facilities)
+      ? facilities
+      : facilities.split(',').map((f) => f.trim());
+    match.facilities = { $all: facilitiesList };
+  }
+
+  return match;
+};
+
+/**
+ * @desc    Get listings with filters, $geoNear spatial distance, sorting & pagination
+ * @route   GET /api/v1/listings or GET /api/listings
+ * @access  Public
+ */
+const getListings = asyncHandler(async (req, res, next) => {
+  const {
+    lat,
+    lng,
+    maxDistance, // in km (default 10 km)
+    sort = 'newest',
+    page = 1,
+    limit = 12,
+  } = req.query;
+
+  const pageNum = Math.max(1, parseInt(page, 10));
+  const limitNum = Math.max(1, parseInt(limit, 10));
+  const skip = (pageNum - 1) * limitNum;
+
+  const matchQuery = buildMatchQuery(req.query);
+
+  // Sorting definitions
+  let sortCriteria = { isFeatured: -1, createdAt: -1 };
+  if (sort === 'popularity') sortCriteria = { views: -1, reviewCount: -1 };
+  if (sort === 'price_asc') sortCriteria = { price: 1 };
+  if (sort === 'price_desc') sortCriteria = { price: -1 };
+  if (sort === 'rating_desc') sortCriteria = { avgRating: -1, reviewCount: -1 };
+  if (sort === 'newest') sortCriteria = { createdAt: -1 };
+
+  // Case A: Geo-Spatial query using $geoNear when lat and lng are provided
+  if (lat && lng) {
+    const radiusMeters = maxDistance ? Number(maxDistance) * 1000 : 15000; // default 15km
+
+    const pipeline = [
+      {
+        $geoNear: {
+          near: {
+            type: 'Point',
+            coordinates: [parseFloat(lng), parseFloat(lat)],
+          },
+          distanceField: 'distanceMeters',
+          maxDistance: radiusMeters,
+          spherical: true,
+          query: matchQuery,
+        },
+      },
+      {
+        $addFields: {
+          distanceKm: { $round: [{ $divide: ['$distanceMeters', 1000] }, 2] },
+        },
+      },
+      {
+        $lookup: {
+          from: 'users',
+          localField: 'provider',
+          foreignField: '_id',
+          as: 'provider',
+        },
+      },
+      {
+        $unwind: {
+          path: '$provider',
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      {
+        $project: {
+          'provider.passwordHash': 0,
+          'provider.__v': 0,
+        },
+      },
+    ];
+
+    // If sorting by nearest, sort by distanceMeters; otherwise apply requested sort
+    if (sort === 'nearest') {
+      pipeline.push({ $sort: { distanceMeters: 1 } });
+    } else {
+      pipeline.push({ $sort: sortCriteria });
+    }
+
+    // Facet for pagination and total count
+    pipeline.push({
+      $facet: {
+        metadata: [{ $count: 'total' }],
+        data: [{ $skip: skip }, { $limit: limitNum }],
+      },
+    });
+
+    const results = await Listing.aggregate(pipeline);
+    const total = results[0]?.metadata[0]?.total || 0;
+    const listings = results[0]?.data || [];
+
+    return ApiResponse.success(
+      res,
+      {
+        listings,
+        pagination: {
+          total,
+          page: pageNum,
+          pages: Math.ceil(total / limitNum) || 1,
+          limit: limitNum,
+        },
+      },
+      'Listings retrieved successfully with spatial calculations'
+    );
+  }
+
+  // Case B: Standard search query (No lat/lng)
+  if (sort === 'nearest') {
+    sortCriteria = { distanceFromCollege: 1 };
+  }
+
+  const total = await Listing.countDocuments(matchQuery);
+  const listings = await Listing.find(matchQuery)
+    .sort(sortCriteria)
+    .skip(skip)
+    .limit(limitNum)
+    .populate('provider', 'name email phone avatar isVerified providerDetails');
+
+  return ApiResponse.success(
+    res,
+    {
+      listings,
+      pagination: {
+        total,
+        page: pageNum,
+        pages: Math.ceil(total / limitNum) || 1,
+        limit: limitNum,
+      },
+    },
+    'Listings retrieved successfully'
+  );
+});
+
+/**
+ * @desc    Get single listing with nearby services (< 1 km) and similar listings
+ * @route   GET /api/v1/listings/:id or GET /api/listings/:id
+ * @access  Public
+ */
+const getListingById = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+
+  let listing;
+  if (id.match(/^[0-9a-fA-F]{24}$/)) {
+    listing = await Listing.findById(id).populate(
+      'provider',
+      'name email phone avatar isVerified providerDetails'
+    );
+  } else {
+    listing = await Listing.findOne({ slug: id }).populate(
+      'provider',
+      'name email phone avatar isVerified providerDetails'
+    );
+  }
+
+  if (!listing) {
+    return next(new ApiError(404, 'The requested listing does not exist.'));
+  }
+
+  // 1. Increment view count asynchronously
+  Listing.findByIdAndUpdate(listing._id, { $inc: { views: 1 } }).exec();
+
+  // 2. Track recently viewed in ActivityLog if user is authenticated
+  if (req.user) {
+    ActivityLog.create({
+      user: req.user.id,
+      action: 'view_listing',
+      listing: listing._id,
+      metadata: {
+        category: listing.category,
+        price: listing.price,
+        area: listing.area,
+      },
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
+    }).catch((err) => console.warn('ActivityLog record skipped:', err.message));
+  }
+
+  // 3. Find Nearby Services within 1 km (1,000 meters) using GeoJSON $near
+  let nearbyServices = [];
+  try {
+    nearbyServices = await Listing.find({
+      _id: { $ne: listing._id },
+      status: 'active',
+      category: { $ne: listing.category }, // Complementary services (messes, laundry, transport, clinics)
+      location: {
+        $near: {
+          $geometry: listing.location,
+          $maxDistance: 1000, // 1 km radius
+        },
+      },
+    })
+      .limit(4)
+      .select('title category price priceUnit address area location avgRating reviewCount images');
+  } catch (err) {
+    console.warn('Nearby services query fallback:', err.message);
+  }
+
+  // 4. Find Similar Listings (Same category, similar budget)
+  const priceMargin = listing.price * 0.35;
+  const similarListings = await Listing.find({
+    _id: { $ne: listing._id },
+    category: listing.category,
+    status: 'active',
+    price: {
+      $gte: Math.max(0, listing.price - priceMargin),
+      $lte: listing.price + priceMargin,
+    },
+  })
+    .limit(4)
+    .select('title category price priceUnit address area location avgRating reviewCount images availableUnits');
+
+  // 5. Fetch Stay-Verified Reviews
+  const reviews = await Review.find({ listing: listing._id, isHidden: false })
+    .sort({ createdAt: -1 })
+    .populate('user', 'name avatar role college');
+
+  return ApiResponse.success(
+    res,
+    {
+      listing,
+      nearbyServices,
+      similarListings,
+      reviews,
+    },
+    'Listing details retrieved'
+  );
+});
+
+/**
+ * @desc    Create new listing with image upload support (up to 8 images)
+ * @route   POST /api/v1/listings or POST /api/listings
+ * @access  Private (Provider, Admin)
+ */
+const createListing = asyncHandler(async (req, res, next) => {
+  const listingData = {
+    ...req.body,
+    provider: req.user.id,
+  };
+
+  // Process uploaded images from Multer
+  let processedImages = [];
+  if (req.files && req.files.length > 0) {
+    processedImages = await processUploadedImages(req.files);
+  } else if (req.body.images && Array.isArray(req.body.images)) {
+    processedImages = req.body.images;
+  }
+
+  if (processedImages.length > 0) {
+    listingData.images = processedImages;
+  }
+
+  // Handle coordinates [longitude, latitude]
+  if (req.body.coordinates) {
+    const coords = Array.isArray(req.body.coordinates)
+      ? req.body.coordinates.map(Number)
+      : JSON.parse(req.body.coordinates);
+    listingData.location = {
+      type: 'Point',
+      coordinates: coords,
+    };
+  }
+
+  // Parse JSON string arrays if sent via multipart/form-data
+  if (typeof listingData.facilities === 'string') {
+    try {
+      listingData.facilities = JSON.parse(listingData.facilities);
+    } catch {
+      listingData.facilities = listingData.facilities.split(',').map((s) => s.trim());
+    }
+  }
+
+  if (typeof listingData.rules === 'string') {
+    try {
+      listingData.rules = JSON.parse(listingData.rules);
+    } catch {
+      listingData.rules = listingData.rules.split(',').map((s) => s.trim());
+    }
+  }
+
+  // Auto-verify if created by Admin
+  if (req.user.role === 'admin') {
+    listingData.verificationStatus = 'verified';
+    listingData.verifiedBy = req.user.id;
+    listingData.verifiedAt = new Date();
+  }
+
+  const listing = await Listing.create(listingData);
+
+  return ApiResponse.created(res, { listing }, 'Listing created successfully');
+});
+
+/**
+ * @desc    Update existing listing
+ * @route   PUT /api/v1/listings/:id or PUT /api/listings/:id
+ * @access  Private (Owner Provider, Admin)
+ */
+const updateListing = asyncHandler(async (req, res, next) => {
+  let listing = await Listing.findById(req.params.id);
+
+  if (!listing) {
+    return next(new ApiError(404, 'Listing not found'));
+  }
+
+  // Check ownership
+  if (listing.provider.toString() !== req.user.id && req.user.role !== 'admin') {
+    return next(new ApiError(403, 'You are not authorized to update this listing.'));
+  }
+
+  const updateData = { ...req.body };
+
+  // Process any newly uploaded images
+  if (req.files && req.files.length > 0) {
+    const newImages = await processUploadedImages(req.files);
+    updateData.images = [...(listing.images || []), ...newImages].slice(0, 8);
+  }
+
+  if (req.body.coordinates) {
+    const coords = Array.isArray(req.body.coordinates)
+      ? req.body.coordinates.map(Number)
+      : JSON.parse(req.body.coordinates);
+    updateData.location = {
+      type: 'Point',
+      coordinates: coords,
+    };
+  }
+
+  listing = await Listing.findByIdAndUpdate(req.params.id, updateData, {
+    new: true,
+    runValidators: true,
+  });
+
+  return ApiResponse.success(res, { listing }, 'Listing updated successfully');
+});
+
+/**
+ * @desc    Soft delete / archive listing
+ * @route   DELETE /api/v1/listings/:id or DELETE /api/listings/:id
+ * @access  Private (Owner Provider, Admin)
+ */
+const deleteListing = asyncHandler(async (req, res, next) => {
+  const listing = await Listing.findById(req.params.id);
+
+  if (!listing) {
+    return next(new ApiError(404, 'Listing not found'));
+  }
+
+  if (listing.provider.toString() !== req.user.id && req.user.role !== 'admin') {
+    return next(new ApiError(403, 'You are not authorized to delete this listing.'));
+  }
+
+  listing.status = 'archived';
+  await listing.save();
+
+  return ApiResponse.success(res, null, 'Listing archived successfully');
+});
+
+/**
+ * @desc    Get real-time availability for a listing
+ * @route   GET /api/v1/listings/:id/availability
+ * @access  Public
+ */
+const getListingAvailability = asyncHandler(async (req, res, next) => {
+  const listing = await Listing.findById(req.params.id).select(
+    'title availableUnits totalUnits category status'
+  );
+
+  if (!listing) {
+    return next(new ApiError(404, 'Listing not found'));
+  }
+
+  let availabilityBadge = 'Immediate Move-in Available';
+  if (listing.availableUnits === 0) {
+    availabilityBadge = 'Fully Booked';
+  } else if (listing.availableUnits <= 2) {
+    availabilityBadge = `Only ${listing.availableUnits} Left!`;
+  }
+
+  return ApiResponse.success(
+    res,
+    {
+      listingId: listing._id,
+      title: listing.title,
+      availableUnits: listing.availableUnits,
+      totalUnits: listing.totalUnits,
+      isAvailable: listing.availableUnits > 0,
+      badge: availabilityBadge,
+      occupancyPercentage: Math.round(
+        ((listing.totalUnits - listing.availableUnits) / listing.totalUnits) * 100
+      ),
+    },
+    'Availability retrieved'
+  );
+});
+
+/**
+ * @desc    Provider updates room/bed availability & broadcasts via Socket.io
+ * @route   PATCH /api/v1/listings/:id/availability
+ * @access  Private (Owner Provider, Admin)
+ */
+const updateListingAvailability = asyncHandler(async (req, res, next) => {
+  const { availableUnits, totalUnits } = req.body;
+
+  const listing = await Listing.findById(req.params.id);
+  if (!listing) {
+    return next(new ApiError(404, 'Listing not found'));
+  }
+
+  // Authorization check
+  if (listing.provider.toString() !== req.user.id && req.user.role !== 'admin') {
+    return next(new ApiError(403, 'You are not authorized to change availability for this space.'));
+  }
+
+  if (availableUnits !== undefined) {
+    listing.availableUnits = Number(availableUnits);
+  }
+  if (totalUnits !== undefined) {
+    listing.totalUnits = Number(totalUnits);
+  }
+
+  await listing.save();
+
+  let badge = 'Immediate Move-in Available';
+  if (listing.availableUnits === 0) {
+    badge = 'Fully Booked';
+  } else if (listing.availableUnits <= 2) {
+    badge = `Only ${listing.availableUnits} Left!`;
+  }
+
+  // Broadcast real-time Socket.io event if io instance is configured
+  const io = req.app.get('io');
+  if (io) {
+    const payload = {
+      listingId: listing._id.toString(),
+      title: listing.title,
+      availableUnits: listing.availableUnits,
+      totalUnits: listing.totalUnits,
+      isAvailable: listing.availableUnits > 0,
+      badge,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Broadcast globally to all connected browsers & specific listing room
+    io.emit('availability_updated', payload);
+    io.to(`listing_${listing._id}`).emit('room_availability', payload);
+  }
+
+  return ApiResponse.success(
+    res,
+    {
+      listingId: listing._id,
+      availableUnits: listing.availableUnits,
+      totalUnits: listing.totalUnits,
+      badge,
+    },
+    'Listing availability updated and broadcast to all users.'
+  );
+});
+
+/**
+ * @desc    Save/unsave listing bookmark
+ * @route   POST /api/v1/listings/:id/save
+ * @access  Private (Authenticated)
+ */
+const toggleSaveListing = asyncHandler(async (req, res, next) => {
+  const { id } = req.params;
+
+  const listing = await Listing.findById(id);
+  if (!listing) {
+    return next(new ApiError(404, 'Listing not found'));
+  }
+
+  const user = await User.findById(req.user.id);
+  const isSaved = user.savedListings.some((item) => item.toString() === id);
+
+  if (isSaved) {
+    user.savedListings = user.savedListings.filter((item) => item.toString() !== id);
+    await user.save();
+    return ApiResponse.success(res, { isSaved: false }, 'Listing removed from saved wishlist');
+  } else {
+    user.savedListings.push(id);
+    await user.save();
+
+    // Log save activity
+    ActivityLog.create({
+      user: req.user.id,
+      action: 'save_listing',
+      listing: listing._id,
+      metadata: { category: listing.category },
+    }).catch(() => {});
+
+    return ApiResponse.success(res, { isSaved: true }, 'Listing saved to wishlist');
+  }
+});
+
+/**
+ * @desc    Get top featured verified listings for homepage
+ * @route   GET /api/v1/listings/featured
+ * @access  Public
+ */
+const getFeaturedListings = asyncHandler(async (req, res, next) => {
+  const featured = await Listing.find({
+    status: 'active',
+    verificationStatus: 'verified',
+  })
+    .sort({ isFeatured: -1, avgRating: -1, reviewCount: -1 })
+    .limit(8)
+    .populate('provider', 'name avatar isVerified');
+
+  return ApiResponse.success(res, { listings: featured }, 'Featured listings retrieved');
+});
+
+/**
+ * @desc    Get counts of active listings grouped by category
+ * @route   GET /api/v1/listings/categories
+ * @access  Public
+ */
+const getCategoryStats = asyncHandler(async (req, res, next) => {
+  const stats = await Listing.aggregate([
+    { $match: { status: 'active' } },
+    {
+      $group: {
+        _id: '$category',
+        count: { $sum: 1 },
+        minPrice: { $min: '$price' },
+      },
+    },
+  ]);
+
+  const categoryMap = {
+    pg: { count: 0, label: 'PGs & Coliving' },
+    hostel: { count: 0, label: 'Student Hostels' },
+    room: { count: 0, label: 'Independent Rooms' },
+    flat: { count: 0, label: 'Flats & Apartments' },
+    mess: { count: 0, label: 'Messes & Tiffins' },
+    laundry: { count: 0, label: 'Campus Laundry' },
+    transport: { count: 0, label: 'Transport & Shuttle' },
+    healthcare: { count: 0, label: 'Healthcare & Clinics' },
+    other: { count: 0, label: 'Daily Essentials' },
+  };
+
+  stats.forEach((item) => {
+    if (categoryMap[item._id]) {
+      categoryMap[item._id].count = item.count;
+      categoryMap[item._id].minPrice = item.minPrice;
+    }
+  });
+
+  return ApiResponse.success(res, { categories: categoryMap }, 'Category statistics retrieved');
+});
+
+module.exports = {
+  getListings,
+  getFeaturedListings,
+  getCategoryStats,
+  getListingById,
+  createListing,
+  updateListing,
+  deleteListing,
+  getListingAvailability,
+  updateListingAvailability,
+  toggleSaveListing,
+};
