@@ -10,6 +10,9 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
+import ListingsPage from './pages/ListingsPage';
+import CommunityPage from './pages/CommunityPage';
+import AboutPage from './pages/AboutPage';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RoleRoute from './components/common/RoleRoute';
 
@@ -32,6 +35,11 @@ function App() {
               <Route path="/" element={<RootLayout />}>
                 <Route index element={<HomePage />} />
                 
+                {/* Discovery & Listings Routes */}
+                <Route path="listings" element={<ListingsPage />} />
+                <Route path="community" element={<CommunityPage />} />
+                <Route path="about" element={<AboutPage />} />
+
                 {/* Auth Routes */}
                 <Route path="login" element={<LoginPage />} />
                 <Route path="register" element={<RegisterPage />} />

@@ -1,0 +1,189 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { 
+  Heart, MapPin, Wifi, Utensils, Wind, ShieldCheck, 
+  Sparkles, Bed, ArrowRight, Eye, CheckCircle2 
+} from 'lucide-react';
+import { Card } from '../common/Card';
+import { Badge, VerifiedBadge } from '../common/Badge';
+import Rating from '../common/Rating';
+import { useAuth } from '../../context/AuthContext';
+
+/**
+ * RentEasy High-Conversion Listing Card
+ */
+export const ListingCard = ({ listing, className = '' }) => {
+  const { user, isSaved, toggleWishlist, isAuthenticated } = useAuth();
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  if (!listing) return null;
+
+  const saved = isSaved(listing._id);
+
+  const images = listing.images && listing.images.length > 0 
+    ? listing.images 
+    : ['https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80'];
+
+  const handleWishlistClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleWishlist(listing._id);
+  };
+
+  const getCategoryLabel = (cat) => {
+    switch (cat) {
+      case 'pg': return 'Boys/Girls PG';
+      case 'hostel': return 'Student Hostel';
+      case 'flat': return 'Room / Flat';
+      case 'mess': return 'Mess & Tiffin';
+      case 'laundry': return 'Laundry';
+      case 'transport': return 'Transport';
+      case 'healthcare': return 'Healthcare';
+      default: return 'Service';
+    }
+  };
+
+  return (
+    <Card
+      hoverable
+      className={`group flex flex-col h-full overflow-hidden border border-slate-200 dark:border-slate-800 ${className}`}
+    >
+      {/* Thumbnail & Overlays */}
+      <div className="relative aspect-16/10 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+        <img
+          src={images[activeImageIndex]}
+          alt={listing.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          loading="lazy"
+        />
+
+        {/* Gradient Shadow Top */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20 pointer-events-none" />
+
+        {/* Top Badges */}
+        <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
+          <div className="flex items-center gap-1.5 pointer-events-auto">
+            <span className="text-[11px] font-bold uppercase tracking-wide bg-slate-900/80 backdrop-blur-md text-white px-2.5 py-1 rounded-lg">
+              {getCategoryLabel(listing.category)}
+            </span>
+
+            {listing.verificationStatus === 'verified' && (
+              <VerifiedBadge size="sm" className="shadow-sm" />
+            )}
+          </div>
+
+          {/* Heart Save Button */}
+          <button
+            type="button"
+            onClick={handleWishlistClick}
+            aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+            className="pointer-events-auto p-2 rounded-full bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-700 dark:text-slate-200 hover:text-rose-600 dark:hover:text-rose-500 shadow-md transition-all active:scale-90"
+          >
+            <Heart
+              className={`w-4 h-4 transition-colors ${
+                saved ? 'fill-rose-500 text-rose-500' : ''
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Bottom Distance & Scarcity Pill Overlay */}
+        <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white z-10">
+          <div className="flex items-center gap-1 bg-black/60 backdrop-blur-xs px-2.5 py-1 rounded-md font-medium">
+            <MapPin className="w-3.5 h-3.5 text-brand-orange" />
+            <span>
+              {listing.distanceFromCollege !== undefined 
+                ? `${listing.distanceFromCollege} km to MITAOE` 
+                : `${listing.area || 'Alandi'}, Pune`}
+            </span>
+          </div>
+
+          {listing.availableUnits !== undefined && listing.availableUnits > 0 && listing.availableUnits <= 3 && (
+            <span className="bg-rose-600/90 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded-md animate-pulse">
+              Only {listing.availableUnits} left!
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Card Content Body */}
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+        <div>
+          {/* Rating & Gender Type */}
+          <div className="flex items-center justify-between mb-1.5">
+            <Rating
+              value={listing.avgRating || 4.8}
+              reviewCount={listing.reviewCount || 12}
+              size="sm"
+            />
+            {listing.genderType && (
+              <span className="text-[11px] font-semibold capitalize text-slate-500 dark:text-slate-400">
+                {listing.genderType === 'all' ? 'Co-ed / All' : `${listing.genderType} only`}
+              </span>
+            )}
+          </div>
+
+          {/* Title */}
+          <Link to={`/listings/${listing._id}`}>
+            <h3 className="font-bold text-base text-slate-900 dark:text-white group-hover:text-brand-blue transition-colors line-clamp-1">
+              {listing.title}
+            </h3>
+          </Link>
+
+          {/* Area & Address */}
+          <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+            {listing.address || `${listing.area}, Alandi`}
+          </p>
+
+          {/* Key Facilities Chips */}
+          {listing.facilities && listing.facilities.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap pt-2">
+              {listing.facilities.slice(0, 3).map((facility) => (
+                <span
+                  key={facility}
+                  className="text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-md capitalize"
+                >
+                  {facility.replace('-', ' ')}
+                </span>
+              ))}
+              {listing.facilities.length > 3 && (
+                <span className="text-[10px] font-medium text-slate-400">
+                  +{listing.facilities.length - 3} more
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Price & Action Footer */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <div className="flex items-baseline gap-1">
+              <span className="text-lg font-black text-slate-900 dark:text-white">
+                ₹{listing.price?.toLocaleString('en-IN')}
+              </span>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                /{listing.priceUnit === 'per_month' ? 'mo' : listing.priceUnit?.replace('per_', '') || 'mo'}
+              </span>
+            </div>
+            {listing.deposit > 0 && (
+              <span className="text-[10px] text-slate-400 block">
+                ₹{listing.deposit?.toLocaleString('en-IN')} deposit
+              </span>
+            )}
+          </div>
+
+          <Link
+            to={`/listings/${listing._id}`}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-brand-blue dark:bg-blue-950/60 dark:hover:bg-brand-blue text-brand-blue hover:text-white dark:text-blue-300 dark:hover:text-white text-xs font-bold transition-all"
+          >
+            <span>View</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+};
+
+export default ListingCard;

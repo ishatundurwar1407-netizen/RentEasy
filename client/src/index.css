@@ -3,6 +3,9 @@
 @tailwind utilities;
 
 @layer base {
+  html, body {
+    @apply overflow-x-hidden w-full;
+  }
   body {
     @apply antialiased min-h-screen flex flex-col selection:bg-brand-blue selection:text-white;
   }
