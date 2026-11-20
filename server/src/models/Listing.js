@@ -150,6 +150,36 @@ const listingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    verificationDocuments: [
+      {
+        docType: {
+          type: String,
+          enum: ['property_deed', 'electricity_bill', 'id_proof', 'police_verification', 'other'],
+          default: 'other',
+        },
+        documentUrl: {
+          type: String,
+          required: true,
+        },
+        title: {
+          type: String,
+          default: '',
+        },
+        uploadedAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+    verificationAudit: {
+      documentsVerified: { type: Boolean, default: false },
+      physicalVisited: { type: Boolean, default: false },
+      hygieneChecked: { type: Boolean, default: false },
+      wifiTested: { type: Boolean, default: false },
+      inspectorName: { type: String, default: '' },
+      inspectionDate: { type: Date },
+      notes: { type: String, default: '' },
+    },
     isFeatured: {
       type: Boolean,
       default: false,

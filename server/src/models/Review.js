@@ -49,6 +49,17 @@ const reviewSchema = new mongoose.Schema(
       message: { type: String, trim: true, default: '' },
       repliedAt: { type: Date },
     },
+    helpfulCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    helpfulVotes: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     reportedCount: {
       type: Number,
       default: 0,
@@ -103,6 +114,12 @@ reviewSchema.statics.calculateAverageRating = async function (listingId) {
 
 reviewSchema.post('save', function () {
   this.constructor.calculateAverageRating(this.listing);
+});
+
+reviewSchema.post('findOneAndDelete', async function (doc) {
+  if (doc) {
+    await doc.constructor.calculateAverageRating(doc.listing);
+  }
 });
 
 const Review = mongoose.model('Review', reviewSchema);

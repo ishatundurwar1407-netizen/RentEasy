@@ -1,17 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   MapPin, Heart, Share2, ShieldCheck, 
   MessageSquare, Phone, ExternalLink, Calendar, 
   Sparkles, CheckCircle2, AlertCircle, ArrowLeft,
-  Clock, Users, Home, Layers, ChevronRight
+  Clock, Users, Home, Layers, ChevronRight, Zap,
+  Wifi, HelpCircle
 } from 'lucide-react';
 import api from '../services/api';
+import { getSocket } from '../services/socket';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { Badge, VerifiedBadge } from '../components/common/Badge';
-import { RatingScore } from '../components/common/Rating';
+import { Rating, RatingStars, RatingScore } from '../components/common/Rating';
 import { SkeletonCard } from '../components/common/Skeleton';
 import EmptyState from '../components/common/EmptyState';
 import showToast from '../components/common/Toast';
@@ -28,13 +30,27 @@ const ListingDetailPage = () => {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, isSaved, toggleSavedListing } = useAuth();
+  const queryClient = useQueryClient();
+  const { user, isAuthenticated, isSaved, toggleSavedListing } = useAuth();
 
   const autoBook = searchParams.get('book') === 'true';
   const autoInquire = searchParams.get('inquire') === 'true';
 
   const [isBookingDrawerOpen, setIsBookingDrawerOpen] = useState(autoBook);
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(autoInquire);
+
+  // Sidebar Booking Customization State
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const minDateStr = tomorrow.toISOString().split('T')[0];
+
+  const [sidebarCheckInDate, setSidebarCheckInDate] = useState(minDateStr);
+  const [sidebarDuration, setSidebarDuration] = useState(6);
+
+  // Real-time live inventory override state (from Socket.io)
+  const [liveAvailableUnits, setLiveAvailableUnits] = useState(null);
+  const [liveTotalUnits, setLiveTotalUnits] = useState(null);
+  const [isLiveConnected, setIsLiveConnected] = useState(false);
 
   // Fetch Listing Details from Backend
   const { data, isLoading, isError, refetch } = useQuery({
@@ -43,7 +59,7 @@ const ListingDetailPage = () => {
       const res = await api.get(`/listings/${id}`);
       return res?.data || res;
     },
-    staleTime: 1000 * 60 * 3, // 3 minutes
+    staleTime: 1000 * 60 * 3,
   });
 
   const listing = data?.listing;
@@ -52,6 +68,145 @@ const ListingDetailPage = () => {
   const reviews = data?.reviews || [];
 
   const saved = listing ? isSaved(listing._id) : false;
+  const isProviderOwner = Boolean(
+    user && listing && listing.provider && (listing.provider._id === user._id || listing.provider === user._id)
+  );
+
+  // Available units calculation (with real-time Socket.io fallback)
+  const availableUnits = liveAvailableUnits !== null 
+    ? liveAvailableUnits 
+    : (listing?.availableUnits !== undefined ? listing.availableUnits : 2);
+
+  const totalUnits = liveTotalUnits !== null 
+    ? liveTotalUnits 
+    : (listing?.totalUnits || 10);
+
+  const isUrgent = availableUnits > 0 && availableUnits <= 3;
+  const isSoldOut = availableUnits === 0;
+
+  // Real-time Socket.io Listener for Live Availability
+  useEffect(() => {
+    if (!listing?._id) return;
+
+    const socket = getSocket();
+    setIsLiveConnected(socket.connected);
+
+    const handleConnect = () => setIsLiveConnected(true);
+    const handleDisconnect = () => setIsLiveConnected(false);
+
+    // Join specific room for this listing
+    socket.emit('join_listing', `listing_${listing._id}`);
+
+    const handleAvailabilityUpdate = (payload) => {
+      if (payload?.listingId === listing._id) {
+        setLiveAvailableUnits(payload.availableUnits);
+        if (payload.totalUnits) setLiveTotalUnits(payload.totalUnits);
+
+        showToast.info(
+          `⚡ Live Update: Availability changed to ${payload.availableUnits} units left (${payload.badge})`
+        );
+
+        // Invalidate React Query cache in background
+        queryClient.invalidateQueries({ queryKey: ['listing', id] });
+      }
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('availability_updated', handleAvailabilityUpdate);
+    socket.on('room_availability', handleAvailabilityUpdate);
+
+    return () => {
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('availability_updated', handleAvailabilityUpdate);
+      socket.off('room_availability', handleAvailabilityUpdate);
+    };
+  }, [listing?._id, id, queryClient]);
+
+  // SEO: Update Meta Tags and Page Title dynamically
+  useEffect(() => {
+    if (!listing) return;
+
+    const pageTitle = `${listing.title} | RentEasy - Verified Student Housing near MITAOE, Alandi`;
+    document.title = pageTitle;
+
+    // Set Meta Description
+    let metaDesc = document.querySelector('meta[name="description"]');
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta');
+      metaDesc.name = 'description';
+      document.head.appendChild(metaDesc);
+    }
+    metaDesc.content = listing.description?.slice(0, 160) || 
+      `Find verified student accommodation at ${listing.title} in Alandi, Pune near MITAOE. ₹${listing.price}/mo with zero brokerage.`;
+
+    // OpenGraph Tags
+    const setOgTag = (property, content) => {
+      let tag = document.querySelector(`meta[property="${property}"]`);
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute('property', property);
+        document.head.appendChild(tag);
+      }
+      tag.content = content;
+    };
+
+    setOgTag('og:title', pageTitle);
+    setOgTag('og:description', metaDesc.content);
+    setOgTag('og:image', listing.images?.[0] || '');
+    setOgTag('og:url', window.location.href);
+    setOgTag('og:type', 'website');
+  }, [listing]);
+
+  // JSON-LD Structured Data Schema.org
+  const jsonLdData = useMemo(() => {
+    if (!listing) return null;
+
+    const coords = listing.location?.coordinates || [73.8912, 18.6756];
+
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'LodgingBusiness',
+      name: listing.title,
+      description: listing.description,
+      image: listing.images || [],
+      address: {
+        '@type': 'PostalAddress',
+        streetAddress: listing.address,
+        addressLocality: listing.area || 'Alandi',
+        addressRegion: 'Maharashtra',
+        postalCode: '412105',
+        addressCountry: 'IN',
+      },
+      geo: {
+        '@type': 'GeoCoordinates',
+        latitude: coords[1],
+        longitude: coords[0],
+      },
+      priceRange: `₹${listing.price?.toLocaleString('en-IN')} / month`,
+      telephone: listing.provider?.phone || '+91-9876543210',
+      amenityFeature: (listing.facilities || []).map((fac) => ({
+        '@type': 'LocationFeatureSpecification',
+        name: fac,
+        value: true,
+      })),
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: listing.avgRating || 4.8,
+        reviewCount: listing.reviewCount || reviews.length || 1,
+        bestRating: 5,
+        worstRating: 1,
+      },
+      offers: {
+        '@type': 'Offer',
+        price: listing.price,
+        priceCurrency: 'INR',
+        availability: availableUnits > 0 ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+        validFrom: new Date().toISOString().split('T')[0],
+      },
+    };
+  }, [listing, availableUnits, reviews.length]);
 
   const handleShare = () => {
     if (navigator.share) {
@@ -75,10 +230,16 @@ const ListingDetailPage = () => {
     const providerPhone = listing?.provider?.phone || '9876543210';
     const providerName = listing?.provider?.name || 'Property Host';
     const text = encodeURIComponent(
-      `Hi ${providerName}, I found your property "${listing.title}" on RentEasy (https://renteasy.in/listings/${listing._id}). I'd like to ask about availability and move-in details.`
+      `Hi ${providerName}, I found your property "${listing.title}" on RentEasy (https://renteasy.in/listings/${listing._id}). I would like to inquire about availability and book a room visit.`
     );
     window.open(`https://wa.me/91${providerPhone}?text=${text}`, '_blank');
   };
+
+  // Pricing calculations for sticky card
+  const monthlyRent = Number(listing?.price) || 5500;
+  const deposit = Number(listing?.deposit) || Math.round(monthlyRent * 1.5);
+  const platformFee = 35;
+  const tokenAdvance = 1000;
 
   if (isLoading) {
     return (
@@ -110,14 +271,16 @@ const ListingDetailPage = () => {
     );
   }
 
-  // Scarcity and availability metrics
-  const availableUnits = listing.availableUnits !== undefined ? listing.availableUnits : 2;
-  const totalUnits = listing.totalUnits || 10;
-  const isUrgent = availableUnits > 0 && availableUnits <= 3;
-  const isSoldOut = availableUnits === 0;
-
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 lg:pb-16">
+      {/* JSON-LD Structured Data for Search Engine Crawlers */}
+      {jsonLdData && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
+        />
+      )}
+
       {/* ================= BREADCRUMBS & TOP ACTIONS ================= */}
       <div className="border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between">
@@ -141,6 +304,12 @@ const ListingDetailPage = () => {
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Live Socket Connection Indicator */}
+            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+              <span className={`w-2 h-2 rounded-full ${isLiveConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}`} />
+              <span>{isLiveConnected ? 'Live Socket Sync' : 'Real-time Ready'}</span>
+            </span>
+
             <button
               onClick={handleShare}
               className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
@@ -184,14 +353,22 @@ const ListingDetailPage = () => {
             )}
 
             {listing.verificationStatus === 'verified' && (
-              <VerifiedBadge size="md" />
+              <div className="group relative">
+                <VerifiedBadge size="md" />
+                <div className="absolute left-0 top-full mt-1.5 w-64 p-2.5 bg-slate-900 text-white text-xs rounded-xl shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30">
+                  <p className="font-bold text-blue-400">RentEasy Verified Badge</p>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    Property ownership deeds, utility bills, and physical campus inspection verified by RentEasy staff.
+                  </p>
+                </div>
+              </div>
             )}
 
-            <div className="flex items-center gap-1 ml-auto">
+            <div className="flex items-center gap-1.5 ml-auto">
               <RatingScore rating={listing.avgRating || 4.8} size="sm" />
-              <span className="text-xs font-medium text-slate-500">
+              <a href="#reviews" className="text-xs font-medium text-slate-500 hover:text-brand-blue underline">
                 ({listing.reviewCount || reviews.length || 0} reviews)
-              </span>
+              </a>
             </div>
           </div>
 
@@ -211,57 +388,65 @@ const ListingDetailPage = () => {
           </div>
         </div>
 
-        {/* ================= PHOTO GALLERY ================= */}
+        {/* ================= PHOTO GALLERY WITH LIGHTBOX ================= */}
         <ListingGallery images={listing.images} title={listing.title} />
 
         {/* ================= 2-COLUMN MAIN CONTENT & SIDEBAR ================= */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* LEFT COLUMN: 7 OF 12 COLS */}
           <div className="lg:col-span-8 space-y-10">
-            {/* Live Scarcity & Availability Banner */}
-            <div className={`p-4 rounded-2xl border flex items-center justify-between gap-4 ${
+            {/* Live Scarcity & Availability Banner (Socket.io Connected) */}
+            <div className={`p-4 sm:p-5 rounded-2xl border transition-all ${
               isSoldOut
                 ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900/40 text-brand-red'
                 : isUrgent
                 ? 'bg-amber-50 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-300'
                 : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300'
             }`}>
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-xl ${
-                  isSoldOut
-                    ? 'bg-red-100 dark:bg-red-900/40 text-brand-red'
-                    : isUrgent
-                    ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-600'
-                    : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600'
-                }`}>
-                  <Clock className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm leading-tight">
-                    {isSoldOut
-                      ? 'Fully Booked for Current Term'
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className={`p-2.5 rounded-xl ${
+                    isSoldOut
+                      ? 'bg-red-100 dark:bg-red-900/40 text-brand-red'
                       : isUrgent
-                      ? `High Demand: Only ${availableUnits} Beds Left!`
-                      : 'Vacancies Available for Immediate Move-In'}
-                  </h4>
-                  <p className="text-xs opacity-80 mt-0.5">
-                    {isSoldOut
-                      ? 'Join the waitlist to receive instant notifications if vacancies open.'
-                      : `Updated live • ${availableUnits} of ${totalUnits} units available`}
-                  </p>
+                      ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-600'
+                      : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600'
+                  }`}>
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h4 className="font-black text-sm sm:text-base leading-tight">
+                        {isSoldOut
+                          ? 'Fully Booked for Current Term'
+                          : isUrgent
+                          ? `High Demand: Only ${availableUnits} Beds Left!`
+                          : 'Vacancies Available for Immediate Move-In'}
+                      </h4>
+                      <span className="flex h-2 w-2 relative">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                    </div>
+                    <p className="text-xs opacity-85 mt-0.5">
+                      {isSoldOut
+                        ? 'Join the waitlist to receive instant notifications if vacancies open.'
+                        : `Live Socket.io Synced • ${availableUnits} of ${totalUnits} units available`}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              {!isSoldOut && (
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setIsBookingDrawerOpen(true)}
-                  className="shrink-0"
-                >
-                  Reserve Now
-                </Button>
-              )}
+                {!isSoldOut && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => setIsBookingDrawerOpen(true)}
+                    className="shrink-0"
+                  >
+                    Reserve Bed
+                  </Button>
+                )}
+              </div>
             </div>
 
             {/* Quick Property Highlights Key-Value Bar */}
@@ -269,7 +454,7 @@ const ListingDetailPage = () => {
               <div className="p-2 space-y-1">
                 <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Deposit</span>
                 <p className="text-sm font-bold text-slate-900 dark:text-white">
-                  ₹{Number(listing.deposit || listing.price * 1.5).toLocaleString('en-IN')}
+                  ₹{deposit.toLocaleString('en-IN')}
                 </p>
                 <span className="text-[10px] text-emerald-600 font-semibold block">100% Refundable</span>
               </div>
@@ -322,31 +507,31 @@ const ListingDetailPage = () => {
 
             <hr className="border-slate-200 dark:border-slate-800" />
 
-            {/* Neighborhood & Embedded Leaflet Mini-Map */}
+            {/* Neighborhood & Embedded Leaflet Mini-Map with Distance Calculation */}
             <NeighborhoodMap listing={listing} nearbyServices={nearbyServices} />
 
             <hr className="border-slate-200 dark:border-slate-800" />
 
-            {/* Reviews Section */}
+            {/* Reviews Section with Stay-Verified Gate */}
             <ReviewsSection
               reviews={reviews}
               avgRating={listing.avgRating || 4.8}
               reviewCount={listing.reviewCount || reviews.length}
               listingId={listing._id}
+              isProviderOwner={isProviderOwner}
             />
           </div>
 
-          {/* RIGHT COLUMN: 5 OF 12 COLS (STICKY SIDEBAR) */}
+          {/* RIGHT COLUMN: 5 OF 12 COLS (STICKY SIDEBAR BOOKING CARD) */}
           <div className="lg:col-span-4 sticky top-24 space-y-6">
-            {/* Booking Card */}
             <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-soft space-y-6">
-              {/* Price Display */}
+              {/* Rent Header */}
               <div className="flex items-baseline justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
                 <div>
                   <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Monthly Rent</span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="text-3xl font-black text-slate-900 dark:text-white">
-                      ₹{listing.price?.toLocaleString('en-IN')}
+                      ₹{monthlyRent.toLocaleString('en-IN')}
                     </span>
                     <span className="text-xs font-semibold text-slate-500">
                       /{listing.priceUnit || 'month'}
@@ -362,8 +547,76 @@ const ListingDetailPage = () => {
                 </div>
               </div>
 
+              {/* Direct Booking Customizers */}
+              <div className="space-y-4">
+                {/* Date Picker */}
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Expected Move-in Date
+                  </label>
+                  <input
+                    type="date"
+                    min={minDateStr}
+                    value={sidebarCheckInDate}
+                    onChange={(e) => setSidebarCheckInDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold focus:ring-2 focus:ring-brand-blue focus:outline-hidden"
+                  />
+                </div>
+
+                {/* Duration Pills */}
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Stay Duration
+                  </label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[1, 3, 6, 11].map((mo) => (
+                      <button
+                        key={mo}
+                        type="button"
+                        onClick={() => setSidebarDuration(mo)}
+                        className={`py-1.5 text-center rounded-lg text-xs font-bold border transition-all ${
+                          sidebarDuration === mo
+                            ? 'bg-brand-blue text-white border-brand-blue shadow-xs'
+                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {mo === 11 ? 'Acad Yr' : `${mo} mo`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Transparent Price Breakdown */}
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1.5 text-xs">
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <span>Base Rent ({sidebarDuration} mo):</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{(monthlyRent * sidebarDuration).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <span>Refundable Deposit:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      ₹{deposit.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                    <span>RentEasy Escrow Fee:</span>
+                    <span className="font-bold text-emerald-600">
+                      ₹{platformFee} (100% Protected)
+                    </span>
+                  </div>
+                  <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between font-bold text-slate-900 dark:text-white">
+                    <span>Token Advance to Lock:</span>
+                    <span className="text-brand-blue font-black text-sm">
+                      ₹{tokenAdvance.toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Action Buttons */}
-              <div className="space-y-3">
+              <div className="space-y-3 pt-2">
                 <Button
                   variant="primary"
                   size="lg"
@@ -373,7 +626,7 @@ const ListingDetailPage = () => {
                   className="shadow-md shadow-blue-600/20"
                 >
                   <Calendar className="w-5 h-5 mr-2" />
-                  <span>{isSoldOut ? 'Sold Out' : 'Book Now (Token ₹1,000)'}</span>
+                  <span>{isSoldOut ? 'Sold Out' : `Book Now (Token ₹${tokenAdvance})`}</span>
                 </Button>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -384,7 +637,7 @@ const ListingDetailPage = () => {
                     className="text-xs"
                   >
                     <MessageSquare className="w-4 h-4 mr-1 text-brand-blue" />
-                    <span>Chat Host</span>
+                    <span>Contact Owner</span>
                   </Button>
 
                   <Button
@@ -399,7 +652,7 @@ const ListingDetailPage = () => {
                 </div>
               </div>
 
-              {/* Provider Info Card */}
+              {/* Provider Info Mini Card */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-full bg-blue-100 dark:bg-blue-900/40 text-brand-blue flex items-center justify-center font-black text-sm">
@@ -429,7 +682,7 @@ const ListingDetailPage = () => {
                 )}
               </div>
 
-              {/* RentEasy Student Security Guarantee */}
+              {/* Student Security Checklist */}
               <div className="space-y-2 pt-2 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-brand-blue shrink-0 mt-0.5" />
@@ -441,7 +694,7 @@ const ListingDetailPage = () => {
                 </div>
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-brand-blue shrink-0 mt-0.5" />
-                  <span><strong>Transparent Terms:</strong> No surprise maintenance charges or hidden deductions.</span>
+                  <span><strong>Zero Brokerage:</strong> Transparent pricing with no hidden charges.</span>
                 </div>
               </div>
             </div>
@@ -481,13 +734,13 @@ const ListingDetailPage = () => {
         )}
       </div>
 
-      {/* ================= MOBILE STICKY BOTTOM BOOKING BAR ================= */}
+      {/* ================= MOBILE STICKY BOTTOM RESERVATION BAR ================= */}
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 p-3.5 px-5 flex items-center justify-between shadow-2xl">
         <div>
           <span className="text-[10px] font-bold text-slate-400 uppercase">Monthly Rent</span>
           <div className="flex items-baseline gap-1">
             <span className="text-xl font-black text-slate-900 dark:text-white">
-              ₹{listing.price?.toLocaleString('en-IN')}
+              ₹{monthlyRent.toLocaleString('en-IN')}
             </span>
             <span className="text-[11px] text-slate-500">/{listing.priceUnit || 'mo'}</span>
           </div>
@@ -513,7 +766,7 @@ const ListingDetailPage = () => {
         </div>
       </div>
 
-      {/* ================= BOOKING DRAWER & INQUIRY MODALS ================= */}
+      {/* ================= MODALS & DRAWERS ================= */}
       <BookingDrawer
         isOpen={isBookingDrawerOpen}
         onClose={() => setIsBookingDrawerOpen(false)}
