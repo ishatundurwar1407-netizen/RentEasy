@@ -26,6 +26,8 @@ const notificationSchema = new mongoose.Schema(
         'new_message',
         'review_received',
         'listing_verified',
+        'listing_rejected',
+        'listing_info_requested',
         'subscription_expiry',
         'system_announcement',
       ],

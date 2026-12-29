@@ -134,8 +134,8 @@ const listingSchema = new mongoose.Schema(
     verificationStatus: {
       type: String,
       enum: {
-        values: ['pending', 'verified', 'rejected'],
-        message: 'Status must be pending, verified, or rejected',
+        values: ['pending', 'info_requested', 'verified', 'rejected'],
+        message: 'Status must be pending, info_requested, verified, or rejected',
       },
       default: 'pending',
     },
@@ -147,6 +147,10 @@ const listingSchema = new mongoose.Schema(
       type: Date,
     },
     rejectionReason: {
+      type: String,
+      default: '',
+    },
+    infoRequestNote: {
       type: String,
       default: '',
     },

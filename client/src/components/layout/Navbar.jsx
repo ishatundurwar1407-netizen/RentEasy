@@ -67,7 +67,7 @@ const Navbar = () => {
   };
 
   const getDashboardLink = () => {
-    if (isAdmin) return '/admin/dashboard';
+    if (isAdmin) return '/admin';
     if (isProvider) return '/provider';
     return '/dashboard';
   };
@@ -233,7 +233,7 @@ const Navbar = () => {
                           className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-brand-blue transition-colors"
                         >
                           <LayoutDashboard className="w-4 h-4 text-slate-400" />
-                          <span>{isAdmin ? 'Admin Console' : isProvider ? 'Host Dashboard' : 'Student Dashboard'}</span>
+                          <span>{isAdmin ? 'Admin Dashboard' : isProvider ? 'Host Dashboard' : 'Student Dashboard'}</span>
                         </Link>
 
                         {(isProvider || isAdmin) && (

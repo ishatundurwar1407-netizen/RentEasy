@@ -16,6 +16,8 @@ const Subscription = require('./Subscription');
 const CommunityPost = require('./CommunityPost');
 const Referral = require('./Referral');
 const ActivityLog = require('./ActivityLog');
+const AuditLog = require('./AuditLog');
+const PlatformSetting = require('./PlatformSetting');
 
 module.exports = {
   User,
@@ -32,4 +34,6 @@ module.exports = {
   CommunityPost,
   Referral,
   ActivityLog,
+  AuditLog,
+  PlatformSetting,
 };

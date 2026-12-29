@@ -33,6 +33,12 @@ const protect = asyncHandler(async (req, res, next) => {
       );
     }
 
+    if (user.isBlocked) {
+      return next(
+        new ApiError(403, 'Your account has been suspended. Please contact support@renteasy.in.')
+      );
+    }
+
     req.user = user;
     next();
   } catch (error) {

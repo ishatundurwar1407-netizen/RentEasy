@@ -1,4 +1,4 @@
-const { SubscriptionPlan, Subscription, Listing } = require('../models');
+const { SubscriptionPlan, Subscription, Listing, PlatformSetting } = require('../models');
 const ApiError = require('../utils/apiError');
 
 /**
@@ -77,7 +77,8 @@ const isMockPaymentMode = () => {
 };
 
 /**
- * Ensures Free, Basic, and Premium plans exist with up-to-date limits and features.
+ * Ensures Free, Basic, and Premium plans exist.
+ * Does NOT overwrite admin-configured prices or commission discounts on existing plans.
  * @returns {Promise<Array<Object>>} Ordered subscription plans
  */
 const ensureDefaultPlans = async () => {
@@ -88,23 +89,7 @@ const ensureDefaultPlans = async () => {
     const found = existingByTier.get(planDef.tier);
     if (!found) {
       await SubscriptionPlan.create(planDef);
-    } else if (
-      found.name !== planDef.name ||
-      found.price !== planDef.price ||
-      found.durationDays !== planDef.durationDays ||
-      found.maxListings !== planDef.maxListings ||
-      found.commissionDiscount !== planDef.commissionDiscount ||
-      found.isFeaturedPlacement !== planDef.isFeaturedPlacement ||
-      found.isActive !== true ||
-      JSON.stringify(found.features || []) !== JSON.stringify(planDef.features)
-    ) {
-      found.name = planDef.name;
-      found.price = planDef.price;
-      found.durationDays = planDef.durationDays;
-      found.maxListings = planDef.maxListings;
-      found.commissionDiscount = planDef.commissionDiscount;
-      found.isFeaturedPlacement = planDef.isFeaturedPlacement;
-      found.features = planDef.features;
+    } else if (found.isActive !== true) {
       found.isActive = true;
       await found.save();
     }
@@ -112,6 +97,21 @@ const ensureDefaultPlans = async () => {
 
   const plans = await SubscriptionPlan.find({ isActive: true });
   return plans.sort((a, b) => (TIER_ORDER[a.tier] ?? 99) - (TIER_ORDER[b.tier] ?? 99));
+};
+
+/**
+ * Returns the active platform booking commission fee (INR 20-50).
+ * @returns {Promise<number>}
+ */
+const getPlatformCommission = async () => {
+  try {
+    const settings = await PlatformSetting.getSettings();
+    const amt = Number(settings?.commissionAmount);
+    if (Number.isFinite(amt) && amt >= 20 && amt <= 50) return amt;
+  } catch (err) {
+    // Fallback to default commission if settings lookup fails
+  }
+  return 35;
 };
 
 /**
@@ -323,6 +323,7 @@ module.exports = {
   DEFAULT_PLANS,
   isMockPaymentMode,
   ensureDefaultPlans,
+  getPlatformCommission,
   getProviderSubscriptionSummary,
   enforceListingLimit,
   syncFeaturedFlagsForTier,

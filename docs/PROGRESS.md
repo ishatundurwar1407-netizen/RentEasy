@@ -17,11 +17,11 @@
 | **Phase 4** | Home Page, Hero Search & Category Exploration | Completed | 100% |
 | **Phase 5** | Listings Engine, Advanced Filters, Sorting & Google Maps | Completed | 100% |
 | **Phase 6** | Listing Details, Media Gallery, Facilities & Availability | Completed | 100% |
-| **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | In Progress | 10% |
+| **Phase 7** | Trust & Verification Badge Engine (Admin Workflow) | Completed | 100% |
 | **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Completed | 100% |
 | **Phase 9** | Real-Time Chat (Socket.io) & WhatsApp Click-to-Chat | Completed | 100% |
 | **Phase 10** | Genuine Verified Reviews & Moderation Engine | Completed | 100% |
-| **Phase 11** | Dashboards (Student, Provider, and Admin) | In Progress | 70% |
+| **Phase 11** | Dashboards (Student, Provider, and Admin) | Completed | 100% |
 | **Phase 12** | Provider Monetization & Subscription Plans | Completed | 100% |
 | **Phase 13** | Personalized Recommendations & Community Forum | In Progress | 50% |
 | **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Pending | 0% |
@@ -150,12 +150,12 @@
 
 ---
 
-### Phase 7: Trust & Verification Badge Engine (Admin Workflow)
-- [ ] Build Provider KYC document upload portal (property deeds, utility bills, ID proofs).
-- [ ] Build Admin Verification review desk with document preview and checklist audit.
-- [ ] Implement verification status transitions (`unverified` -> `pending_audit` -> `verified` / `rejected`).
-- [ ] Design prominent blue "RentEasy Verified" badge component across cards and detail pages.
-- [ ] Add tooltips explaining the physical & document verification criteria to students.
+### Phase 7: Trust & Verification Badge Engine (Admin Workflow) [Completed]
+- [x] Build Provider KYC document upload portal (property deeds, utility bills, ID proofs).
+- [x] Build Admin Verification review desk with document preview and checklist audit (`VerificationQueueTab.jsx`).
+- [x] Implement verification status transitions (`pending` -> `info_requested` / `verified` / `rejected` with reason & provider notifications).
+- [x] Design prominent blue "RentEasy Verified" badge component across cards and detail pages.
+- [x] Add tooltips explaining the physical & document verification criteria to students.
 
 ---
 
@@ -218,12 +218,16 @@
   - [x] Verification status tracker (`VerificationTab.jsx`) with ID & property proof document upload (`pending`/`verified`/`rejected` with rejection reason).
   - [x] Subscription center (`SubscriptionTab.jsx`) with Free (1 listing), Basic (5 listings + boost), Premium (unlimited + featured + analytics), plan comparison table, and MOCK Razorpay fallback.
   - [x] Linked from Navbar provider avatar menu (`/provider`); `/provider/dashboard` redirects to `/provider`.
-- [ ] **Admin Dashboard:**
-  - [ ] Listing verification approval desk.
-  - [ ] Review moderation desk.
-  - [ ] User and Provider management (Search, Ban/Unban).
-  - [ ] Platform Financial KPIs: GMV, Total Commissions (₹20-₹50/booking), Subscription MRR.
-  - [ ] Operational KPIs: Active Users, Verified Listings, Conversion Rate, CAC.
+- [x] **Admin Dashboard (`/admin`, admin-only protected; `/admin/dashboard` redirects to `/admin`):**
+  - [x] 7-item sidebar: Overview, Verification Queue, Review Moderation, Users, Settings, Support and Feedback, Audit Log.
+  - [x] Overview (`OverviewTab.jsx`): KPI cards (active users, verified listings, total & successful bookings, conversion rate, retention rate, monthly commission revenue, subscription revenue, avg CSAT), interactive CAC calculator input, date filters (`7D`/`30D`/`90D`/`12M`/`All` + custom dates), Recharts charts (Revenue bar, Category pie, Bookings trend line), and CSV exports.
+  - [x] Verification Queue (`VerificationQueueTab.jsx`): pending/info_requested/verified/rejected listings with photos & KYC document preview modal, Approve (Verified badge + provider notification), Reject (reason required), and Request more info actions.
+  - [x] Review Moderation (`ReviewModerationTab.jsx`): reported/hidden/all reviews with Hide and Restore (auto-recalculates listing ratings).
+  - [x] Users (`UsersTab.jsx`): search, role & status filters, block/unblock (enforced immediately in `protect` JWT middleware), inline role switcher, self-protection guards.
+  - [x] Settings (`SettingsTab.jsx`): commission amount strictly validated ₹20–₹50 (persisted via `PlatformSetting` and read dynamically in booking creation), default CAC marketing spend, and subscription plan prices (preserved across `ensureDefaultPlans()`).
+  - [x] Support & Feedback (`SupportFeedbackTab.jsx`): ticket list & resolution management + CSAT overview (avg score, % photos matched reality, Recharts score distribution chart).
+  - [x] Audit Log (`AuditLogTab.jsx`): immutable `AuditLog` entries recorded for every admin action with filters and CSV export.
+  - [x] Linked from Navbar admin avatar menu (`/admin`).
 
 ---
 
@@ -294,3 +298,4 @@
 | 2026-12-29 14:15 | Phase 11 & 13 | Built Student Dashboard at `/dashboard` (student-role-only protected, `/student/dashboard` redirects to `/dashboard`) with 8-item sidebar: Overview (`"Hello, [name]"`, stat cards, Recently Viewed row), My Bookings (status timeline, Pay for approved, Cancel modal, printable Receipt modal), Saved Listings, My Reviews (`GET /api/v1/reviews/my-reviews`), Messages (2-pane Socket.io inbox), Recommendations (hybrid scoring + "Why recommended" chips + "Because you viewed..."), Profile & Preferences (budget range, preferred types, location, facilities, gender preference), and Referrals (`GET /api/v1/auth/referrals`, unique code, share link, rewards counter). Created `server/src/services/recommendation.service.js`, `recommendation.controller.js`, `recommendation.routes.js`, added `optionalAuth` on `GET /api/v1/listings/:id`, validated `preferences.*` in `auth.validation.js`, updated `ListingCard.jsx` (`toggleSaved` fix, image object handling, reason chip), updated `Navbar.jsx` avatar links, prefills `?ref=` in `RegisterPage.jsx`, and documented scoring logic in `/docs/RECOMMENDATION.md`. No browser verification run per user request. | Agent |
 | 2026-12-29 15:05 | Phase 7, 11 & 12 | Built Provider Dashboard at `/provider` (provider-role-only protected, `/provider/dashboard` redirects to `/provider`) with 9-item sidebar: Overview (views, inquiries, bookings, earnings, average rating), My Listings (create/edit/pause/boost/delete via 5-step modal with Leaflet `LocationPinPicker` and local `/uploads` storage fallback), Availability (live units counter emitting Socket.io `availability_updated`), Booking Requests (reuses `ProviderBookingsPage`), Messages (reuses `MessagesTab`), Reviews (owner reply), Earnings (Recharts monthly bar chart & bookings-by-status pie chart), Verification (ID & property proof uploads, `pending`/`verified`/`rejected` with reason), and Subscription (Free: 1, Basic: 5 + boost, Premium: unlimited + featured + analytics, comparison table, MOCK payment fallback). Added `server/src/services/subscription.service.js`, `subscription.controller.js`, `subscription.routes.js`, `provider.controller.js`, `provider.routes.js`, static `/uploads` serving with cross-origin Helmet policy, `vite.config.js` `/uploads` proxy, `"Featured"` tag on `ListingCard.jsx`, ranking boost across search sorts, and backend plan limit enforcement. Verified `npm run build --prefix client`, `provider_dashboard.test.js` (9/9), `listings.test.js` (12/12), and `booking_chat_payment.test.js` (10/10). No browser verification run per user request. | Agent |
 | 2026-12-29 15:45 | Phase 12 | Hardened single-source-of-truth subscription resolution in `subscription.service.js` and `subscription.controller.js`: surfaced `isFallback`, `isExpired`, `previousTier`, and `expiredAt` instead of silently masking lapsed paid subs as active Free; marked replaced subscriptions `cancelled` instead of `expired`; synced all `SubscriptionPlan` fields (`name`, `features`, `commissionDiscount`); added active count & expiry note to 403 errors; added expired/over-quota banners in `SubscriptionTab.jsx`. Verified live create-listing API as demo provider (Basic 403 with 31/5 active; Premium 201 `isFeatured=true`), `provider_dashboard.test.js` (9/9), and `npm run build --prefix client`. | Agent |
+| 2026-12-29 16:00 | Phase 7 & 11 | Built full Admin Dashboard at `/admin` (admin role only, `/admin/dashboard` redirects to `/admin`) with 7-item sidebar: Overview (KPIs, Recharts charts, date filters, interactive CAC calculator, retention rate, monthly commission & subscription revenue, CSV exports), Verification Queue (photos & docs preview, Approve/Reject with reason/Request Info + Verified badge & provider notifications), Review Moderation (Hide/Restore), Users (block/unblock enforced in `protect` middleware, role changes, self-guards), Settings (commission ₹20–₹50 via `PlatformSetting`, default CAC, subscription plan prices preserved in `ensureDefaultPlans()`), Support & Feedback/CSAT (tickets management + Recharts CSAT chart), and Audit Log (immutable record of every admin action). Added `PlatformSetting.js`, `AuditLog.js`, `audit.service.js`, `admin.controller.js`, `admin.routes.js` (protected by `protect` + `authorize('admin')`), `adminService.js`, `AdminDashboardPage.jsx` + 7 tab components, CSV formula-injection escaping, and Navbar avatar link (`/admin`). Verified `admin_dashboard.test.js` (9/9), `provider_dashboard.test.js` (9/9), and `npm run build --prefix client`. No browser verification run per user request. | Agent |

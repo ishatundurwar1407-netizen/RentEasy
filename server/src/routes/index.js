@@ -9,6 +9,7 @@ const notificationRoutes = require('./notification.routes');
 const recommendationRoutes = require('./recommendation.routes');
 const providerRoutes = require('./provider.routes');
 const subscriptionRoutes = require('./subscription.routes');
+const adminRoutes = require('./admin.routes');
 
 const router = express.Router();
 
@@ -23,5 +24,6 @@ router.use('/notifications', notificationRoutes);
 router.use('/recommendations', recommendationRoutes);
 router.use('/provider', providerRoutes);
 router.use('/subscriptions', subscriptionRoutes);
+router.use('/admin', adminRoutes);
 
 module.exports = router;

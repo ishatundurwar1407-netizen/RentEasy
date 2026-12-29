@@ -5,6 +5,7 @@ const ApiResponse = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
 const asyncHandler = require('../middleware/asyncHandler');
 const notify = require('../utils/notify');
+const { getPlatformCommission } = require('../services/subscription.service');
 
 // Helper to determine if running in Mock Payment Mode
 const isMockPaymentMode = () => {
@@ -50,7 +51,7 @@ const createBooking = asyncHandler(async (req, res, next) => {
     );
   }
 
-  const commissionAmount = 35; // Default platform commission fee
+  const commissionAmount = await getPlatformCommission(); // Dynamic platform commission (INR 20-50)
 
   const booking = await Booking.create({
     student: studentId,

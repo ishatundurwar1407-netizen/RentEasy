@@ -13,6 +13,7 @@ import ProfilePage from './pages/ProfilePage';
 import StudentDashboardPage from './pages/student/StudentDashboardPage';
 import ProviderDashboardPage from './pages/provider/ProviderDashboardPage';
 import ProviderBookingsPage from './pages/provider/ProviderBookingsPage';
+import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import ListingsPage from './pages/ListingsPage';
 import ListingDetailPage from './pages/ListingDetailPage';
 import CommunityPage from './pages/CommunityPage';
@@ -95,13 +96,18 @@ function App() {
                     </RoleRoute>
                   }
                 />
+                {/* Admin Dashboard (Admin role only) */}
                 <Route
-                  path="admin/dashboard"
+                  path="admin"
                   element={
                     <RoleRoute allowedRoles={['admin']}>
-                      <ProfilePage />
+                      <AdminDashboardPage />
                     </RoleRoute>
                   }
+                />
+                <Route
+                  path="admin/dashboard"
+                  element={<Navigate to="/admin" replace />}
                 />
 
                 {/* 404 Catch-All */}
