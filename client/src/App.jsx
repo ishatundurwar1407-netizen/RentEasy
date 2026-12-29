@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
+import StudentDashboardPage from './pages/student/StudentDashboardPage';
 import ProviderBookingsPage from './pages/provider/ProviderBookingsPage';
 import ListingsPage from './pages/ListingsPage';
 import ListingDetailPage from './pages/ListingDetailPage';
@@ -59,14 +60,18 @@ function App() {
                   }
                 />
 
-                {/* Role Protected Dashboard Placeholders */}
+                {/* Student Dashboard (Student role only) */}
                 <Route
-                  path="student/dashboard"
+                  path="dashboard"
                   element={
-                    <RoleRoute allowedRoles={['student', 'admin']}>
-                      <ProfilePage />
+                    <RoleRoute allowedRoles={['student']}>
+                      <StudentDashboardPage />
                     </RoleRoute>
                   }
+                />
+                <Route
+                  path="student/dashboard"
+                  element={<Navigate to="/dashboard" replace />}
                 />
                 <Route
                   path="provider/dashboard"

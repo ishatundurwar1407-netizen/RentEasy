@@ -21,9 +21,9 @@
 | **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Completed | 100% |
 | **Phase 9** | Real-Time Chat (Socket.io) & WhatsApp Click-to-Chat | Completed | 100% |
 | **Phase 10** | Genuine Verified Reviews & Moderation Engine | Completed | 100% |
-| **Phase 11** | Dashboards (Student, Provider, and Admin) | In Progress | 10% |
+| **Phase 11** | Dashboards (Student, Provider, and Admin) | In Progress | 50% |
 | **Phase 12** | Provider Monetization & Subscription Plans | Pending | 0% |
-| **Phase 13** | Personalized Recommendations & Community Forum | Pending | 0% |
+| **Phase 13** | Personalized Recommendations & Community Forum | In Progress | 50% |
 | **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Pending | 0% |
 | **Phase 15** | SEO, PWA Offline Support, Accessibility & Dark Mode | Pending | 0% |
 | **Phase 16** | End-to-End Testing, Security Audits & AWS Deployment | Pending | 0% |
@@ -197,12 +197,16 @@
 ---
 
 ### Phase 11: Comprehensive Role-Based Dashboards
-- [ ] **Student Dashboard:**
-  - [ ] "My Bookings" with status tracker (Pending, Approved, Move-in, Cancelled).
-  - [ ] "Saved Listings" (Wishlist management).
-  - [ ] "Recently Viewed" history.
-  - [ ] "My Reviews" management.
-  - [ ] Profile and college roommate preferences editor.
+- [x] **Student Dashboard (`/dashboard`, student-only protected):**
+  - [x] Overview with greeting (`"Hello, [name]"`), stat cards (Saved, Bookings, Reviews), Recently Viewed row, and top recommendations preview.
+  - [x] "My Bookings" with status timeline, Pay (for approved), Cancel modal, printable Receipt voucher modal, and Socket.io live updates.
+  - [x] "Saved Listings" (Wishlist management synced with AuthContext).
+  - [x] "My Reviews" management (`GET /api/v1/reviews/my-reviews` + delete).
+  - [x] "Messages" real-time 2-pane Socket.io chat inbox connected to existing chat APIs.
+  - [x] "Recommendations" tab with hybrid scoring, "Why recommended" chips on every card, and "Because you viewed..." section.
+  - [x] "Profile and Preferences" form (budget range, preferred types, location, facilities, gender preference) saved to user profile + password update.
+  - [x] "Referrals" section with unique code, share link, WhatsApp/copy actions, rewards counter, and activity table (`GET /api/v1/auth/referrals`).
+  - [x] Linked from Navbar avatar menu (`/dashboard`, `?tab=saved`, `?tab=preferences`); `/student/dashboard` redirects to `/dashboard`.
 - [ ] **Provider Dashboard:**
   - [ ] Listing Manager (Add new listing, edit price/photos, toggle active/pause).
   - [ ] Real-time Bed/Room Availability inventory updater.
@@ -228,11 +232,13 @@
 ---
 
 ### Phase 13: Personalized Recommendations & Community Forum
-- [ ] Build recommendation algorithm matching student budget, gender, and college location.
-- [ ] Create "Recommended for You" carousel on Home and Dashboard.
+- [x] Build hybrid recommendation engine (`recommendation.service.js`) scoring budget fit, distance, facilities, Bayesian rating, verification, availability, and user view/save/booking history, plus "Because you viewed..." similarity and cold-start campus popularity fallback. Expose `GET /api/v1/recommendations` and `GET /api/v1/recommendations/recently-viewed`.
+- [x] Add `optionalAuth` middleware on `GET /api/v1/listings/:id` so authenticated student views record `ActivityLog` telemetry for Recently Viewed and "Because you viewed...".
+- [x] Document recommendation scoring formula and API contract in `/docs/RECOMMENDATION.md`.
+- [x] Create "Recommended for You" view in Student Dashboard with "Why recommended" chips on every card.
 - [ ] Build Student Community Forum:
   - [ ] Campus life tips, mess reviews, and transport hacks.
-  - [ ] Student referral program with shareable coupon codes.
+  - [x] Student referral program with shareable coupon codes (`GET /api/v1/auth/referrals`, `Referral` tracking on signup, `?ref=` prefill).
   - [ ] Campus Ambassador badge integration.
 
 ---
@@ -280,3 +286,4 @@
 | 2026-11-21 04:40 | Phase 6 & 10 | Implemented complete Review CRUD & Moderation Engine (`review.controller.js`): anti-spam completed-booking gate, listing average rating recalculation, provider reply endpoint (`POST /reviews/:id/reply`), helpful vote toggles, abuse report auto-hide, Socket.io real-time availability updates, and Schema.org `LodgingBusiness` JSON-LD SEO structured data. Verified with 13 automated backend test checks and browser screenshots. | Agent |
 | 2026-11-21 11:10 | Phase 8 & 9 | Built complete Booking, Payment, Real-Time Chat & Notification System: full booking lifecycle (`requested` -> `approved`/`rejected` -> `paid`/`completed` or `cancelled`), Razorpay order creation & signature verification with auto Mock Payment Mode fallback, atomic inventory decrement/restoration, platform commission calculation (₹35) & revenue reports, printable booking voucher (`window.print()`), Socket.io real-time chat modal (`ChatModal.jsx`) with live typing, online presence, image sharing & quick questions, in-app notification bell with unread badge counter in navbar (`NotificationDropdown.jsx`), multi-channel Nodemailer emails. Verified 10/10 automated tests (`npm run test:bookings`) and captured live headless Chrome screenshots. | Agent |
 | 2026-12-29 12:45 | Phase 5 & 11 | Fixed two known gaps: (1) Built Provider "Booking Requests" page (`client/src/pages/provider/ProviderBookingsPage.jsx`) at `/provider/bookings` with Approve/Reject actions, rejection reason modal, status filter tabs, search, KPI cards, and Socket.io auto-refresh; linked from avatar menu (`Navbar.jsx`) and provider booking notifications (`booking.controller.js`, `NotificationDropdown.jsx`); enabled `admin` access on `GET /api/v1/bookings/provider-requests` (`booking.routes.js`). (2) Fixed home search location filter (`listing.controller.js`, `ListingsPage.jsx`, `FilterSidebar.jsx`): treats `"Near MITAOE Campus, Alandi"` as no location filter and sorts by distance (`nearest`), matches other locations case-insensitively across `area`/`address`/`city` (supporting slash-separated values like `Dighi / Charholi`), fixes `pagination.total`/`pages` reading, and adds location filter chip. Client build, `listings.test.js` (12/12), `booking_chat_payment.test.js` (10/10), and API verification scripts passed. Live browser test blocked pending Chrome remote debugging (`DevToolsActivePort`). | Agent |
+| 2026-12-29 14:15 | Phase 11 & 13 | Built Student Dashboard at `/dashboard` (student-role-only protected, `/student/dashboard` redirects to `/dashboard`) with 8-item sidebar: Overview (`"Hello, [name]"`, stat cards, Recently Viewed row), My Bookings (status timeline, Pay for approved, Cancel modal, printable Receipt modal), Saved Listings, My Reviews (`GET /api/v1/reviews/my-reviews`), Messages (2-pane Socket.io inbox), Recommendations (hybrid scoring + "Why recommended" chips + "Because you viewed..."), Profile & Preferences (budget range, preferred types, location, facilities, gender preference), and Referrals (`GET /api/v1/auth/referrals`, unique code, share link, rewards counter). Created `server/src/services/recommendation.service.js`, `recommendation.controller.js`, `recommendation.routes.js`, added `optionalAuth` on `GET /api/v1/listings/:id`, validated `preferences.*` in `auth.validation.js`, updated `ListingCard.jsx` (`toggleSaved` fix, image object handling, reason chip), updated `Navbar.jsx` avatar links, prefills `?ref=` in `RegisterPage.jsx`, and documented scoring logic in `/docs/RECOMMENDATION.md`. No browser verification run per user request. | Agent |

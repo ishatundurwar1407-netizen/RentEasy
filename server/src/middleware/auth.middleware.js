@@ -66,7 +66,37 @@ const authorize = (...roles) => {
   };
 };
 
+/**
+ * Optional authentication: Attaches `req.user` if a valid Bearer token is present,
+ * otherwise proceeds without failing. Useful for public discovery endpoints that
+ * personalize or record view telemetry when signed in.
+ */
+const optionalAuth = async (req, res, next) => {
+  try {
+    let token;
+    if (
+      req.headers.authorization &&
+      req.headers.authorization.startsWith('Bearer')
+    ) {
+      token = req.headers.authorization.split(' ')[1];
+    }
+
+    if (!token) return next();
+
+    const secret = process.env.JWT_SECRET || 'renteasy_dev_jwt_secret_secure_key_12345';
+    const decoded = jwt.verify(token, secret);
+    const user = await User.findById(decoded.id);
+    if (user && !user.isBlocked) {
+      req.user = user;
+    }
+  } catch (err) {
+    // Silently ignore invalid/expired tokens for optional auth routes
+  }
+  return next();
+};
+
 module.exports = {
   protect,
   authorize,
+  optionalAuth,
 };

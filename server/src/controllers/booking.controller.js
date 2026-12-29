@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
-const { Booking, Listing, User } = require('../models');
+const { Booking, Listing, User, ActivityLog } = require('../models');
 const ApiResponse = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
 const asyncHandler = require('../middleware/asyncHandler');
@@ -69,6 +69,14 @@ const createBooking = asyncHandler(async (req, res, next) => {
     .populate('listing', 'title category address price deposit images genderType')
     .populate('provider', 'name phone email')
     .populate('student', 'name email phone college');
+
+  // Log booking intent for recommendation personalization
+  ActivityLog.create({
+    user: studentId,
+    action: 'initiate_booking',
+    listing: listing._id,
+    metadata: { category: listing.category, price: listing.price, area: listing.area },
+  }).catch(() => {});
 
   // Real-time notification and email to Provider
   const io = req.app.get('io');
@@ -190,7 +198,7 @@ const updateBookingStatus = asyncHandler(async (req, res, next) => {
       type: 'booking_approved',
       title: 'Booking Approved! Pay Token Advance',
       message: `Your booking for "${booking.listing.title}" was approved by the host! Please pay the ₹${booking.tokenAmount} token advance to confirm your room.`,
-      link: '/student/dashboard',
+      link: '/dashboard?tab=bookings',
       io,
     });
   } else if (status === 'rejected') {
@@ -479,7 +487,7 @@ const cancelBooking = asyncHandler(async (req, res, next) => {
     type: 'booking_cancelled',
     title: 'Booking Cancelled',
     message: `Booking ${booking.bookingCode} for "${booking.listing.title}" was cancelled. Reason: ${reason}`,
-    link: isStudent ? '/provider/bookings' : '/student/dashboard',
+    link: isStudent ? '/provider/bookings' : '/dashboard?tab=bookings',
     io,
   });
 

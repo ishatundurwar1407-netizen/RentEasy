@@ -40,4 +40,7 @@ router.get(
   authController.getSavedListings
 );
 
+// Referral summary & share link
+router.get('/referrals', protect, authController.getMyReferrals);
+
 module.exports = router;

@@ -18,24 +18,28 @@ export const ListingCard = ({
   isCompared = false, 
   onCompareToggle, 
   showCompare = true,
+  recommendationReason = '',
+  recommendationScore = null,
   onMouseEnter,
   onMouseLeave
 }) => {
-  const { isSaved, toggleWishlist } = useAuth();
+  const { isSaved, toggleSaved } = useAuth();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   if (!listing) return null;
 
   const saved = isSaved(listing._id);
 
-  const images = listing.images && listing.images.length > 0 
+  const rawImages = listing.images && listing.images.length > 0 
     ? listing.images 
     : ['https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80'];
+  const activeImg = rawImages[activeImageIndex];
+  const imageSrc = typeof activeImg === 'string' ? activeImg : activeImg?.url || 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80';
 
   const handleWishlistClick = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    toggleWishlist(listing._id);
+    toggleSaved(listing._id);
   };
 
   const handleCompareClick = (e) => {
@@ -71,7 +75,7 @@ export const ListingCard = ({
       {/* Thumbnail & Overlays */}
       <div className="relative h-48 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
         <img
-          src={images[activeImageIndex]}
+          src={imageSrc}
           alt={listing.title}
           onError={(e) => {
             e.target.style.display = 'none';
@@ -154,8 +158,8 @@ export const ListingCard = ({
           {/* Rating & Gender Type */}
           <div className="flex items-center justify-between mb-1.5">
             <Rating
-              value={listing.avgRating || 4.8}
-              reviewCount={listing.reviewCount || 12}
+              value={listing.avgRating || 0}
+              reviewCount={listing.reviewCount || 0}
               size="sm"
             />
             {listing.genderType && (
@@ -164,6 +168,28 @@ export const ListingCard = ({
               </span>
             )}
           </div>
+
+          {/* Optional "Why recommended" chip */}
+          {recommendationReason && (
+            <div className="mb-2 flex items-center gap-1.5 flex-wrap">
+              <span
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-brand-orange border border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-900"
+                title={
+                  Array.isArray(listing.whyRecommended) && listing.whyRecommended.length > 1
+                    ? listing.whyRecommended.join(' • ')
+                    : recommendationReason
+                }
+              >
+                <Sparkles className="w-3 h-3 shrink-0" />
+                <span className="line-clamp-1">{recommendationReason}</span>
+              </span>
+              {recommendationScore !== null && (
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                  {Math.round(recommendationScore)}% match
+                </span>
+              )}
+            </div>
+          )}
 
           {/* Title */}
           <Link to={`/listings/${listing._id}`}>

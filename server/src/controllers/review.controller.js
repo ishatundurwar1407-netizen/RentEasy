@@ -361,8 +361,23 @@ const deleteReview = asyncHandler(async (req, res, next) => {
   return ApiResponse.success(res, null, 'Review deleted and listing rating recalculated.');
 });
 
+/**
+ * @desc    Get all reviews authored by the authenticated student
+ * @route   GET /api/v1/reviews/my-reviews
+ * @access  Private (Student)
+ */
+const getMyReviews = asyncHandler(async (req, res) => {
+  const reviews = await Review.find({ user: req.user.id })
+    .sort({ createdAt: -1 })
+    .populate('listing', 'title category area address price priceUnit images avgRating verificationStatus')
+    .populate('booking', 'bookingCode status checkInDate');
+
+  return ApiResponse.success(res, { reviews }, 'My reviews retrieved successfully.');
+});
+
 module.exports = {
   getReviewsForListing,
+  getMyReviews,
   checkReviewEligibility,
   createReview,
   replyToReview,

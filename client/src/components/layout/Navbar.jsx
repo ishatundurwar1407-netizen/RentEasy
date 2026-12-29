@@ -69,7 +69,7 @@ const Navbar = () => {
   const getDashboardLink = () => {
     if (isAdmin) return '/admin/dashboard';
     if (isProvider) return '/provider/dashboard';
-    return '/student/dashboard';
+    return '/dashboard';
   };
 
   const navLinks = [
@@ -248,7 +248,7 @@ const Navbar = () => {
                         )}
 
                         <Link
-                          to="/profile"
+                          to={isStudent ? '/dashboard?tab=saved' : '/profile'}
                           onClick={() => setIsDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-brand-blue transition-colors"
                         >
@@ -257,7 +257,7 @@ const Navbar = () => {
                         </Link>
 
                         <Link
-                          to="/profile"
+                          to={isStudent ? '/dashboard?tab=preferences' : '/profile'}
                           onClick={() => setIsDropdownOpen(false)}
                           className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-brand-blue transition-colors"
                         >

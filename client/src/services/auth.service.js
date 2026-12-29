@@ -89,6 +89,14 @@ export const authService = {
     const response = await api.get('/auth/saved-listings');
     return response.data;
   },
+
+  /**
+   * Get authenticated user's referral code, share link & rewards summary
+   */
+  async getReferrals() {
+    const response = await api.get('/auth/referrals');
+    return response.data;
+  },
 };
 
 export default authService;

@@ -55,6 +55,36 @@ const updateProfileValidation = [
   body('phone')
     .optional()
     .trim(),
+  body('college')
+    .optional()
+    .trim(),
+  body('preferences.budgetMin')
+    .optional()
+    .isNumeric()
+    .withMessage('Minimum budget must be a valid number'),
+  body('preferences.budgetMax')
+    .optional()
+    .isNumeric()
+    .withMessage('Maximum budget must be a valid number'),
+  body('preferences.preferredTypes')
+    .optional()
+    .isArray()
+    .withMessage('Preferred types must be an array'),
+  body('preferences.preferredTypes.*')
+    .optional()
+    .isIn(['pg', 'hostel', 'room', 'flat', 'mess', 'laundry', 'transport', 'healthcare', 'other'])
+    .withMessage('Invalid preferred listing type'),
+  body('preferences.preferredLocation')
+    .optional()
+    .trim(),
+  body('preferences.genderPref')
+    .optional()
+    .isIn(['male', 'female', 'any'])
+    .withMessage('Gender preference must be male, female, or any'),
+  body('preferences.facilities')
+    .optional()
+    .isArray()
+    .withMessage('Facilities must be an array'),
   body('studentProfile.college')
     .optional()
     .trim(),

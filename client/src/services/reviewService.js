@@ -5,6 +5,11 @@ export const reviewService = {
     return api.get(`/reviews/listing/${listingId}`, { params });
   },
 
+  getMyReviews: async () => {
+    const res = await api.get('/reviews/my-reviews');
+    return res.data;
+  },
+
   checkEligibility: async (listingId) => {
     return api.get(`/reviews/eligibility/${listingId}`);
   },

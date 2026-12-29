@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   Home, Mail, Lock, User, Phone, GraduationCap, Building, 
   ArrowRight, ShieldCheck, Sparkles, CheckCircle2, Eye, EyeOff, Tag 
@@ -10,6 +10,8 @@ import toast from 'react-hot-toast';
 const RegisterPage = () => {
   const { register, googleLogin } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const initialRef = searchParams.get('ref') || '';
 
   const [role, setRole] = useState('student'); // 'student' or 'provider'
   const [formData, setFormData] = useState({
@@ -19,7 +21,7 @@ const RegisterPage = () => {
     phone: '',
     college: 'MIT Academy of Engineering (MITAOE), Alandi',
     businessName: '',
-    referralCode: '',
+    referralCode: initialRef.toUpperCase(),
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);

@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const User = require('../models/User');
 const Listing = require('../models/Listing');
+const Referral = require('../models/Referral');
 const asyncHandler = require('../middleware/asyncHandler');
 const ApiError = require('../utils/apiError');
 const ApiResponse = require('../utils/apiResponse');
@@ -41,14 +42,27 @@ const register = asyncHandler(async (req, res, next) => {
   }
 
   // Process referral code if provided
+  let matchedReferrer = null;
   if (referralCode) {
-    const referrer = await User.findOne({ referralCode: referralCode.toUpperCase() });
-    if (referrer) {
-      userData.referredBy = referrer.referralCode;
+    matchedReferrer = await User.findOne({ referralCode: referralCode.toUpperCase() });
+    if (matchedReferrer) {
+      userData.referredBy = matchedReferrer.referralCode;
     }
   }
 
   const user = await User.create(userData);
+
+  // Create referral tracking record for referrer rewards
+  if (matchedReferrer) {
+    await Referral.create({
+      referrer: matchedReferrer._id,
+      referee: user._id,
+      referralCode: matchedReferrer.referralCode,
+      status: 'pending',
+      rewardAmount: 100,
+    }).catch((err) => console.warn('Referral record skipped:', err.message));
+  }
+
   const token = user.generateAuthToken();
 
   return ApiResponse.created(
@@ -215,10 +229,21 @@ const updateProfile = asyncHandler(async (req, res, next) => {
   if (college && user.role === 'student') user.college = college;
 
   if (preferences && user.role === 'student') {
-    user.preferences = {
-      ...user.preferences.toObject(),
+    const currentPrefs = user.preferences ? user.preferences.toObject() : {};
+    const nextPrefs = {
+      ...currentPrefs,
       ...preferences,
     };
+
+    if (
+      nextPrefs.budgetMin !== undefined &&
+      nextPrefs.budgetMax !== undefined &&
+      Number(nextPrefs.budgetMin) > Number(nextPrefs.budgetMax)
+    ) {
+      return next(new ApiError(400, 'Minimum budget cannot exceed maximum budget.'));
+    }
+
+    user.preferences = nextPrefs;
   }
 
   if (providerDetails && user.role === 'provider') {
@@ -414,13 +439,63 @@ const toggleSavedListing = asyncHandler(async (req, res, next) => {
 const getSavedListings = asyncHandler(async (req, res, next) => {
   const user = await User.findById(req.user.id).populate({
     path: 'savedListings',
-    select: 'title price priceUnit category area address images avgRating reviewCount verificationStatus availableUnits',
+    select:
+      'title price priceUnit deposit category area address distanceFromCollege genderType facilities images avgRating reviewCount verificationStatus availableUnits totalUnits',
   });
 
   return ApiResponse.success(
     res,
     { savedListings: user.savedListings || [] },
     'Saved listings retrieved.'
+  );
+});
+
+/**
+ * @desc    Get authenticated user's referral code, share link, referrals list & rewards summary
+ * @route   GET /api/v1/auth/referrals
+ * @access  Private
+ */
+const getMyReferrals = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user.id);
+
+  // Ensure legacy accounts always have a referral code
+  if (!user.referralCode) {
+    await user.save();
+  }
+
+  const referrals = await Referral.find({ referrer: user._id })
+    .sort({ createdAt: -1 })
+    .populate('referee', 'name email createdAt');
+
+  const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/+$/, '');
+  const shareLink = `${clientUrl}/register?ref=${encodeURIComponent(user.referralCode)}`;
+
+  const totalReferrals = referrals.length;
+  const completedReferrals = referrals.filter((r) => ['completed', 'rewarded'].includes(r.status)).length;
+  const pendingReferrals = referrals.filter((r) => r.status === 'pending').length;
+  const totalRewards = referrals
+    .filter((r) => ['completed', 'rewarded'].includes(r.status))
+    .reduce((sum, r) => sum + (Number(r.rewardAmount) || 0), 0);
+  const pendingRewards = referrals
+    .filter((r) => r.status === 'pending')
+    .reduce((sum, r) => sum + (Number(r.rewardAmount) || 0), 0);
+
+  return ApiResponse.success(
+    res,
+    {
+      referralCode: user.referralCode,
+      shareLink,
+      rewardPerReferral: 100,
+      stats: {
+        totalReferrals,
+        completedReferrals,
+        pendingReferrals,
+        totalRewards,
+        pendingRewards,
+      },
+      referrals,
+    },
+    'Referral details retrieved.'
   );
 });
 
@@ -435,4 +510,5 @@ module.exports = {
   resetPassword,
   toggleSavedListing,
   getSavedListings,
+  getMyReferrals,
 };

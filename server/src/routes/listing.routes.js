@@ -1,6 +1,6 @@
 const express = require('express');
 const { listingController } = require('../controllers');
-const { protect, authorize } = require('../middleware/auth.middleware');
+const { protect, authorize, optionalAuth } = require('../middleware/auth.middleware');
 const validate = require('../middleware/validate');
 const { uploadListingImages } = require('../utils/fileUpload');
 const {
@@ -15,7 +15,7 @@ const router = express.Router();
 router.get('/', queryListingsValidation, validate, listingController.getListings);
 router.get('/featured', listingController.getFeaturedListings);
 router.get('/categories', listingController.getCategoryStats);
-router.get('/:id', listingController.getListingById);
+router.get('/:id', optionalAuth, listingController.getListingById);
 router.get('/:id/availability', listingController.getListingAvailability);
 
 // 2. Protected Provider & Admin CRUD Endpoints

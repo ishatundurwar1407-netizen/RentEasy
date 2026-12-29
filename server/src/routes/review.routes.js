@@ -1,6 +1,7 @@
 const express = require('express');
 const {
   getReviewsForListing,
+  getMyReviews,
   checkReviewEligibility,
   createReview,
   replyToReview,
@@ -14,6 +15,9 @@ const router = express.Router();
 
 // Public: Get reviews for a listing
 router.get('/listing/:listingId', getReviewsForListing);
+
+// Protected: Get authenticated student's own reviews
+router.get('/my-reviews', protect, authorize('student'), getMyReviews);
 
 // Protected: Check if student can review this listing
 router.get('/eligibility/:listingId', protect, authorize('student'), checkReviewEligibility);
