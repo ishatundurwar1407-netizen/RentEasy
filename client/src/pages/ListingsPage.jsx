@@ -18,6 +18,28 @@ import showToast from '../components/common/Toast';
 
 const MITAOE_COORDS = { lat: 18.6756, lng: 73.8912 };
 
+const DEFAULT_LOCATIONS = new Set([
+  '',
+  'all',
+  'all areas',
+  'all alandi areas',
+  'near mitaoe campus, alandi',
+  'near mitaoe campus',
+  'near mitaoe (alandi)',
+]);
+
+const isDefaultCampusLocation = (loc) =>
+  DEFAULT_LOCATIONS.has((loc || '').trim().toLowerCase());
+
+const isNearMitaoeLocation = (loc) => {
+  const normalized = (loc || '').trim().toLowerCase();
+  return [
+    'near mitaoe campus, alandi',
+    'near mitaoe campus',
+    'near mitaoe (alandi)',
+  ].includes(normalized);
+};
+
 const ListingsPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -30,11 +52,13 @@ const ListingsPage = () => {
   const maxPriceParam = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : 50000;
   const facilitiesParam = searchParams.get('facilities') ? searchParams.get('facilities').split(',') : [];
   const genderTypeParam = searchParams.get('genderType') || '';
-  const maxDistanceParam = searchParams.get('maxDistance') ? Number(searchParams.get('maxDistance')) : 5;
+  const maxDistanceRaw = searchParams.get('maxDistance');
+  const maxDistanceParam = maxDistanceRaw ? Number(maxDistanceRaw) : 15;
   const verifiedOnlyParam = searchParams.get('verifiedOnly') === 'true';
   const availableOnlyParam = searchParams.get('availableOnly') === 'true';
   const minRatingParam = searchParams.get('minRating') || '';
-  const sortParam = searchParams.get('sort') || 'popularity';
+  const explicitSortParam = searchParams.get('sort');
+  const sortParam = explicitSortParam || (isNearMitaoeLocation(locationParam) ? 'nearest' : 'popularity');
   const pageParam = searchParams.get('page') ? Number(searchParams.get('page')) : 1;
 
   // Local UI States
@@ -98,6 +122,11 @@ const ListingsPage = () => {
   const apiParams = useMemo(() => {
     const params = new URLSearchParams();
     if (queryParam) params.append('q', queryParam);
+    if (locationParam && !isDefaultCampusLocation(locationParam)) {
+      params.append('location', locationParam);
+    } else if (isNearMitaoeLocation(locationParam)) {
+      params.append('location', locationParam);
+    }
     if (typesParam.length === 1) {
       params.append('category', typesParam[0]);
     } else if (typesParam.length > 1) {
@@ -114,7 +143,12 @@ const ListingsPage = () => {
     // Proximity Spatial Search around MITAOE
     params.append('lat', String(MITAOE_COORDS.lat));
     params.append('lng', String(MITAOE_COORDS.lng));
-    if (maxDistanceParam) params.append('maxDistance', String(maxDistanceParam));
+    // Only constrain radius when user explicitly set maxDistance or no specific area is selected
+    if (maxDistanceRaw) {
+      params.append('maxDistance', String(maxDistanceParam));
+    } else if (isDefaultCampusLocation(locationParam)) {
+      params.append('maxDistance', String(maxDistanceParam));
+    }
 
     params.append('sort', sortParam);
     params.append('page', String(pageParam));
@@ -122,9 +156,9 @@ const ListingsPage = () => {
 
     return params.toString();
   }, [
-    queryParam, typesParam, minPriceParam, maxPriceParam, 
+    queryParam, locationParam, typesParam, minPriceParam, maxPriceParam, 
     facilitiesParam, genderTypeParam, verifiedOnlyParam, 
-    availableOnlyParam, minRatingParam, maxDistanceParam, 
+    availableOnlyParam, minRatingParam, maxDistanceRaw, maxDistanceParam, 
     sortParam, pageParam
   ]);
 
@@ -133,14 +167,14 @@ const ListingsPage = () => {
     queryKey: ['listings', apiParams],
     queryFn: async () => {
       const res = await api.get(`/listings?${apiParams}`);
-      return res?.data || { listings: [], total: 0, totalPages: 1 };
+      return res?.data || { listings: [], pagination: { total: 0, pages: 1 } };
     },
     staleTime: 1000 * 60 * 2,
   });
 
   const listings = data?.listings || [];
-  const total = data?.total !== undefined ? data.total : listings.length;
-  const totalPages = data?.totalPages || Math.ceil(total / 12) || 1;
+  const total = data?.pagination?.total ?? data?.total ?? listings.length;
+  const totalPages = data?.pagination?.pages ?? data?.totalPages ?? (Math.ceil(total / 12) || 1);
 
   // Toggle Compare Handler (max 3)
   const handleCompareToggle = (listing) => {
@@ -162,6 +196,9 @@ const ListingsPage = () => {
     const chips = [];
     if (queryParam) {
       chips.push({ key: 'q', label: `Search: "${queryParam}"`, remove: () => updateQueryParam('q', '') });
+    }
+    if (locationParam && !isDefaultCampusLocation(locationParam)) {
+      chips.push({ key: 'location', label: `Location: ${locationParam}`, remove: () => updateQueryParam('location', '') });
     }
     if (typesParam.length > 0) {
       typesParam.forEach((t) => {
@@ -204,7 +241,7 @@ const ListingsPage = () => {
       chips.push({ key: 'rating', label: `Rating ≥ ${minRatingParam}★`, remove: () => updateQueryParam('minRating', '') });
     }
     return chips;
-  }, [queryParam, typesParam, minPriceParam, maxPriceParam, genderTypeParam, facilitiesParam, verifiedOnlyParam, availableOnlyParam, minRatingParam]);
+  }, [queryParam, locationParam, typesParam, minPriceParam, maxPriceParam, genderTypeParam, facilitiesParam, verifiedOnlyParam, availableOnlyParam, minRatingParam]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">

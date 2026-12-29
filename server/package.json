@@ -9,6 +9,7 @@
     "seed": "node src/seeds/seed.js",
     "test:auth": "node tests/auth.test.js",
     "test:listings": "node tests/listings.test.js",
+    "test:bookings": "node tests/booking_chat_payment.test.js",
     "test": "jest --detectOpenHandles"
   },
   "keywords": [

@@ -3,12 +3,13 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { 
   Home, MapPin, Moon, Sun, ShieldCheck, User, LogOut, 
   Heart, LayoutDashboard, Settings, ChevronDown, PlusCircle, 
-  Search, Menu, X, ArrowRight, Building2, Utensils, Sparkles
+  Search, Menu, X, ArrowRight, Building2, Utensils, Sparkles, CalendarCheck
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import Modal from '../common/Modal';
 import Button from '../common/Button';
+import NotificationDropdown from './NotificationDropdown';
 
 const Navbar = () => {
   const { isDark, toggleTheme } = useTheme();
@@ -154,6 +155,9 @@ const Navbar = () => {
                 {isDark ? <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
               </button>
 
+              {/* In-App Notifications Bell Dropdown */}
+              {isAuthenticated && <NotificationDropdown />}
+
               {/* Authentication Buttons / User Profile Menu */}
               {!isAuthenticated ? (
                 <div className="hidden sm:flex items-center gap-2">
@@ -231,6 +235,17 @@ const Navbar = () => {
                           <LayoutDashboard className="w-4 h-4 text-slate-400" />
                           <span>{isAdmin ? 'Admin Console' : isProvider ? 'Host Dashboard' : 'Student Dashboard'}</span>
                         </Link>
+
+                        {(isProvider || isAdmin) && (
+                          <Link
+                            to="/provider/bookings"
+                            onClick={() => setIsDropdownOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-brand-blue transition-colors"
+                          >
+                            <CalendarCheck className="w-4 h-4 text-brand-orange" />
+                            <span>Booking Requests</span>
+                          </Link>
+                        )}
 
                         <Link
                           to="/profile"

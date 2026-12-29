@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
+import ProviderBookingsPage from './pages/provider/ProviderBookingsPage';
 import ListingsPage from './pages/ListingsPage';
 import ListingDetailPage from './pages/ListingDetailPage';
 import CommunityPage from './pages/CommunityPage';
@@ -72,6 +73,14 @@ function App() {
                   element={
                     <RoleRoute allowedRoles={['provider', 'admin']}>
                       <ProfilePage />
+                    </RoleRoute>
+                  }
+                />
+                <Route
+                  path="provider/bookings"
+                  element={
+                    <RoleRoute allowedRoles={['provider', 'admin']}>
+                      <ProviderBookingsPage />
                     </RoleRoute>
                   }
                 />

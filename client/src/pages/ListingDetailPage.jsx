@@ -23,7 +23,7 @@ import RulesAndPolicies from '../components/listings/RulesAndPolicies';
 import NeighborhoodMap from '../components/listings/NeighborhoodMap';
 import ReviewsSection from '../components/listings/ReviewsSection';
 import BookingDrawer from '../components/bookings/BookingDrawer';
-import InquiryModal from '../components/chat/InquiryModal';
+import ChatModal from '../components/chat/ChatModal';
 import ListingCard from '../components/listings/ListingCard';
 
 const ListingDetailPage = () => {
@@ -773,7 +773,7 @@ const ListingDetailPage = () => {
         listing={listing}
       />
 
-      <InquiryModal
+      <ChatModal
         isOpen={isInquiryModalOpen}
         onClose={() => setIsInquiryModalOpen(false)}
         listing={listing}

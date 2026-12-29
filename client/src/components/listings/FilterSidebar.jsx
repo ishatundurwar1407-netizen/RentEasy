@@ -33,12 +33,13 @@ const facilitiesList = [
 // Popular Campus Locations in Alandi
 const campusLocations = [
   'All Alandi Areas',
-  'Near MITAOE Campus',
+  'Near MITAOE Campus, Alandi',
   'Kelgaon Road',
   'Markal Road',
   'Alandi Bus Stand',
-  'Indrayani River Ghat',
-  'Charholi / Dighi',
+  'Indrayani Ghat',
+  'Dighi / Charholi',
+  'Moshi',
 ];
 
 export const FilterSidebar = ({

@@ -11,11 +11,54 @@ const { processUploadedImages } = require('../utils/fileUpload');
 const MITAOE_COORDINATES = [73.8912, 18.6756];
 
 /**
+ * Escapes special regular expression characters in a user-provided string.
+ * @param {string} value - Raw text value
+ * @returns {string} Escaped regex-safe string
+ */
+const escapeRegex = (value = '') => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Checks whether a location string represents the default campus-wide search
+ * (i.e. no text filter should be applied; sort by distance from MITAOE).
+ * @param {string} location - Raw location query parameter
+ * @returns {boolean} True when location means "no location text filter"
+ */
+const isDefaultCampusLocation = (location) => {
+  if (!location || typeof location !== 'string') return true;
+  const normalized = location.trim().toLowerCase();
+  return [
+    '',
+    'all',
+    'all areas',
+    'all alandi areas',
+    'near mitaoe campus, alandi',
+    'near mitaoe campus',
+    'near mitaoe (alandi)',
+  ].includes(normalized);
+};
+
+/**
+ * Checks whether a location string specifically asks for proximity to MITAOE.
+ * @param {string} location - Raw location query parameter
+ * @returns {boolean} True when sorting by distance is preferred
+ */
+const isNearMitaoeLocation = (location) => {
+  if (!location || typeof location !== 'string') return false;
+  const normalized = location.trim().toLowerCase();
+  return [
+    'near mitaoe campus, alandi',
+    'near mitaoe campus',
+    'near mitaoe (alandi)',
+  ].includes(normalized);
+};
+
+/**
  * Helper to build matching query for both find and $geoNear.
  */
 const buildMatchQuery = (queryParams) => {
   const {
     q,
+    location,
     category,
     minPrice,
     maxPrice,
@@ -27,16 +70,48 @@ const buildMatchQuery = (queryParams) => {
   } = queryParams;
 
   const match = { status: 'active' };
+  const andConditions = [];
 
-  // 1. Text Search across title, description, area, address, facilities
-  if (q) {
-    match.$or = [
-      { title: { $regex: q, $options: 'i' } },
-      { description: { $regex: q, $options: 'i' } },
-      { area: { $regex: q, $options: 'i' } },
-      { address: { $regex: q, $options: 'i' } },
-      { facilities: { $in: [new RegExp(q, 'i')] } },
-    ];
+  // 1. Text Search across title, description, area, address, city, facilities
+  if (q && q.trim()) {
+    const qRegex = new RegExp(escapeRegex(q.trim()), 'i');
+    andConditions.push({
+      $or: [
+        { title: qRegex },
+        { description: qRegex },
+        { area: qRegex },
+        { address: qRegex },
+        { city: qRegex },
+        { facilities: { $in: [qRegex] } },
+      ],
+    });
+  }
+
+  // 1b. Location Filter (case-insensitive match on area, address, or city)
+  // Default campus label ("Near MITAOE Campus, Alandi") is treated as no filter.
+  if (location && !isDefaultCampusLocation(location)) {
+    const locationTerms = location
+      .split('/')
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    if (locationTerms.length > 0) {
+      const locationOr = locationTerms.flatMap((term) => {
+        const locRegex = new RegExp(escapeRegex(term), 'i');
+        return [
+          { area: locRegex },
+          { address: locRegex },
+          { city: locRegex },
+        ];
+      });
+      andConditions.push({ $or: locationOr });
+    }
+  }
+
+  if (andConditions.length === 1) {
+    match.$or = andConditions[0].$or;
+  } else if (andConditions.length > 1) {
+    match.$and = andConditions;
   }
 
   // 2. Category
@@ -91,11 +166,14 @@ const getListings = asyncHandler(async (req, res, next) => {
   const {
     lat,
     lng,
-    maxDistance, // in km (default 10 km)
-    sort = 'newest',
+    maxDistance, // in km (default 15 km)
+    location,
+    sort,
     page = 1,
     limit = 12,
   } = req.query;
+
+  const effectiveSort = sort || (isNearMitaoeLocation(location) ? 'nearest' : 'newest');
 
   const pageNum = Math.max(1, parseInt(page, 10));
   const limitNum = Math.max(1, parseInt(limit, 10));
@@ -105,11 +183,11 @@ const getListings = asyncHandler(async (req, res, next) => {
 
   // Sorting definitions
   let sortCriteria = { isFeatured: -1, createdAt: -1 };
-  if (sort === 'popularity') sortCriteria = { views: -1, reviewCount: -1 };
-  if (sort === 'price_asc') sortCriteria = { price: 1 };
-  if (sort === 'price_desc') sortCriteria = { price: -1 };
-  if (sort === 'rating_desc') sortCriteria = { avgRating: -1, reviewCount: -1 };
-  if (sort === 'newest') sortCriteria = { createdAt: -1 };
+  if (effectiveSort === 'popularity') sortCriteria = { views: -1, reviewCount: -1 };
+  if (effectiveSort === 'price_asc') sortCriteria = { price: 1 };
+  if (effectiveSort === 'price_desc') sortCriteria = { price: -1 };
+  if (effectiveSort === 'rating_desc') sortCriteria = { avgRating: -1, reviewCount: -1 };
+  if (effectiveSort === 'newest') sortCriteria = { createdAt: -1 };
 
   // Case A: Geo-Spatial query using $geoNear when lat and lng are provided
   if (lat && lng) {
@@ -156,7 +234,7 @@ const getListings = asyncHandler(async (req, res, next) => {
     ];
 
     // If sorting by nearest, sort by distanceMeters; otherwise apply requested sort
-    if (sort === 'nearest') {
+    if (effectiveSort === 'nearest') {
       pipeline.push({ $sort: { distanceMeters: 1 } });
     } else {
       pipeline.push({ $sort: sortCriteria });
@@ -190,7 +268,7 @@ const getListings = asyncHandler(async (req, res, next) => {
   }
 
   // Case B: Standard search query (No lat/lng)
-  if (sort === 'nearest') {
+  if (effectiveSort === 'nearest') {
     sortCriteria = { distanceFromCollege: 1 };
   }
 

@@ -3,8 +3,9 @@ const http = require('http');
 const { Server } = require('socket.io');
 const app = require('./app');
 const connectDB = require('./config/db');
+const { initSocketManager } = require('./sockets/socketManager');
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5005;
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
 // Create HTTP server
@@ -19,21 +20,15 @@ const io = new Server(server, {
   }
 });
 
-// Socket.io connection event
-io.on('connection', (socket) => {
-  console.log(`⚡ [Socket.io] Client connected: ${socket.id}`);
-
-  socket.on('disconnect', () => {
-    console.log(`🔌 [Socket.io] Client disconnected: ${socket.id}`);
-  });
-});
+// Initialize Socket.io Manager (Rooms, Chat, Notifications, Presence)
+initSocketManager(io);
 
 // Attach io instance to app for use in controllers
 app.set('io', io);
 
 // Start server listening immediately, connect to DB asynchronously
 const startServer = () => {
-  server.listen(PORT, () => {
+  server.listen(PORT, '127.0.0.1', () => {
     console.log(`🚀 RentEasy API Server listening on port ${PORT} [${process.env.NODE_ENV || 'development'}]`);
     console.log(`🔗 Health Check: http://localhost:${PORT}/api/v1/health`);
     console.log(`📡 WebSocket ready on port ${PORT}`);
