@@ -23,8 +23,8 @@
 | **Phase 10** | Genuine Verified Reviews & Moderation Engine | Completed | 100% |
 | **Phase 11** | Dashboards (Student, Provider, and Admin) | Completed | 100% |
 | **Phase 12** | Provider Monetization & Subscription Plans | Completed | 100% |
-| **Phase 13** | Personalized Recommendations & Community Forum | In Progress | 50% |
-| **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Pending | 0% |
+| **Phase 13** | Personalized Recommendations & Community Forum | Completed | 100% |
+| **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Completed | 100% |
 | **Phase 15** | SEO, PWA Offline Support, Accessibility & Dark Mode | Pending | 0% |
 | **Phase 16** | End-to-End Testing, Security Audits & AWS Deployment | Pending | 0% |
 
@@ -245,19 +245,22 @@
 - [x] Add `optionalAuth` middleware on `GET /api/v1/listings/:id` so authenticated student views record `ActivityLog` telemetry for Recently Viewed and "Because you viewed...".
 - [x] Document recommendation scoring formula and API contract in `/docs/RECOMMENDATION.md`.
 - [x] Create "Recommended for You" view in Student Dashboard with "Why recommended" chips on every card.
-- [ ] Build Student Community Forum:
-  - [ ] Campus life tips, mess reviews, and transport hacks.
+- [x] Build Student Community Forum:
+  - [x] Campus life tips, recommendations, and Q&A (`CommunityPage.jsx`, `/community`) with likes, comments, area/college filters, reporting (auto-hide threshold), and "Recommend a provider" listing link tag. Login required to post.
   - [x] Student referral program with shareable coupon codes (`GET /api/v1/auth/referrals`, `Referral` tracking on signup, `?ref=` prefill).
-  - [ ] Campus Ambassador badge integration.
+  - [x] Student Ambassador program signup page (`/ambassador`, `AmbassadorApplication` model, status tracking & Community Ambassador badge integration).
 
 ---
 
-### Phase 14: Customer Support, Ticketing, CSAT & Notifications
-- [ ] Build Help Center with searchable FAQs (Alandi specific, security deposit rules, booking).
-- [ ] Implement Support Ticket submission form and Admin ticket resolution desk.
-- [ ] Implement automated CSAT survey 48h after move-in ("Did the listing match reality?").
-- [ ] Build real-time in-app notification bell (Socket.io + MongoDB).
-- [ ] Setup transactional emails (SendGrid / Nodemailer) for booking confirmations and receipts.
+### Phase 14: Customer Support, Ticketing, CSAT & Notifications [Completed]
+- [x] Build Help Center (`/help`) with searchable Alandi-specific FAQs (category pills + search input).
+- [x] Implement Support Ticket submission form and status tracking synced across `/help`, Student Dashboard (`/dashboard?tab=support`), Provider Dashboard (`/provider?tab=support`), and Admin resolution desk (`/admin`).
+- [x] Implement post-booking CSAT star rating prompt (`CsatFeedbackModal.jsx`) after a booking is completed (visible in Student Dashboard `BookingsTab`, `OverviewTab`, and `/help` Feedback tab) plus general platform feedback form.
+- [x] Build Services page (`/services`) reusing `ListingsPage` filters & interactive Leaflet map for non-housing categories (`mess`, `laundry`, `transport`, `healthcare`, `other`).
+- [x] Build About page (`/about` with mission, problem, team of Isha Tundurwar, Sanket Suradkar, and Aniruddh Jirange at MITAOE Alandi Pune), Contact page (`/contact` with DB-persisted inquiry form), Privacy Policy (`/privacy`), Terms of Service (`/terms` with `#refund`), and 404 page (`NotFoundPage.jsx`).
+- [x] Add floating "Chat on WhatsApp for support" button (`WhatsAppSupportButton.jsx`) on all pages and connect Navbar & Footer links.
+- [x] Build real-time in-app notification bell (Socket.io + MongoDB).
+- [x] Setup transactional emails (SendGrid / Nodemailer) for booking confirmations and receipts.
 
 ---
 
@@ -299,3 +302,4 @@
 | 2026-12-29 15:05 | Phase 7, 11 & 12 | Built Provider Dashboard at `/provider` (provider-role-only protected, `/provider/dashboard` redirects to `/provider`) with 9-item sidebar: Overview (views, inquiries, bookings, earnings, average rating), My Listings (create/edit/pause/boost/delete via 5-step modal with Leaflet `LocationPinPicker` and local `/uploads` storage fallback), Availability (live units counter emitting Socket.io `availability_updated`), Booking Requests (reuses `ProviderBookingsPage`), Messages (reuses `MessagesTab`), Reviews (owner reply), Earnings (Recharts monthly bar chart & bookings-by-status pie chart), Verification (ID & property proof uploads, `pending`/`verified`/`rejected` with reason), and Subscription (Free: 1, Basic: 5 + boost, Premium: unlimited + featured + analytics, comparison table, MOCK payment fallback). Added `server/src/services/subscription.service.js`, `subscription.controller.js`, `subscription.routes.js`, `provider.controller.js`, `provider.routes.js`, static `/uploads` serving with cross-origin Helmet policy, `vite.config.js` `/uploads` proxy, `"Featured"` tag on `ListingCard.jsx`, ranking boost across search sorts, and backend plan limit enforcement. Verified `npm run build --prefix client`, `provider_dashboard.test.js` (9/9), `listings.test.js` (12/12), and `booking_chat_payment.test.js` (10/10). No browser verification run per user request. | Agent |
 | 2026-12-29 15:45 | Phase 12 | Hardened single-source-of-truth subscription resolution in `subscription.service.js` and `subscription.controller.js`: surfaced `isFallback`, `isExpired`, `previousTier`, and `expiredAt` instead of silently masking lapsed paid subs as active Free; marked replaced subscriptions `cancelled` instead of `expired`; synced all `SubscriptionPlan` fields (`name`, `features`, `commissionDiscount`); added active count & expiry note to 403 errors; added expired/over-quota banners in `SubscriptionTab.jsx`. Verified live create-listing API as demo provider (Basic 403 with 31/5 active; Premium 201 `isFeatured=true`), `provider_dashboard.test.js` (9/9), and `npm run build --prefix client`. | Agent |
 | 2026-12-29 16:00 | Phase 7 & 11 | Built full Admin Dashboard at `/admin` (admin role only, `/admin/dashboard` redirects to `/admin`) with 7-item sidebar: Overview (KPIs, Recharts charts, date filters, interactive CAC calculator, retention rate, monthly commission & subscription revenue, CSV exports), Verification Queue (photos & docs preview, Approve/Reject with reason/Request Info + Verified badge & provider notifications), Review Moderation (Hide/Restore), Users (block/unblock enforced in `protect` middleware, role changes, self-guards), Settings (commission ₹20–₹50 via `PlatformSetting`, default CAC, subscription plan prices preserved in `ensureDefaultPlans()`), Support & Feedback/CSAT (tickets management + Recharts CSAT chart), and Audit Log (immutable record of every admin action). Added `PlatformSetting.js`, `AuditLog.js`, `audit.service.js`, `admin.controller.js`, `admin.routes.js` (protected by `protect` + `authorize('admin')`), `adminService.js`, `AdminDashboardPage.jsx` + 7 tab components, CSV formula-injection escaping, and Navbar avatar link (`/admin`). Verified `admin_dashboard.test.js` (9/9), `provider_dashboard.test.js` (9/9), and `npm run build --prefix client`. No browser verification run per user request. | Agent |
+| 2026-12-29 16:25 | Phase 13 & 14 | Built all remaining features & pages: Community forum (`/community` with tips/recommendations/questions, likes, comments, area/college filters, reporting, "Recommend a provider" listing link, auth guard), Services page (`/services` reusing `ListingsPage` filters & Leaflet map for `mess`/`laundry`/`transport`/`healthcare`/`other` + multi-category API support in `listing.controller.js`), Help Center (`/help` with searchable FAQs, support ticket form + status tracking synced to Student `/dashboard?tab=support` & Provider `/provider?tab=support`, general feedback & post-booking CSAT star rating prompt), About (`/about` with mission, problem, team Isha Tundurwar, Sanket Suradkar, Aniruddh Jirange at MITAOE Alandi Pune), Contact (`/contact` persisted to `ContactMessage`), Privacy Policy (`/privacy`), Terms (`/terms` with `#refund`), 404 (`NotFoundPage.jsx`), Student Ambassador signup (`/ambassador`, `AmbassadorApplication` model & Ambassador badge), floating "Chat on WhatsApp for support" button (`WhatsAppSupportButton.jsx`) in `RootLayout.jsx`, and updated Navbar/Footer links + `VITE_SUPPORT_WHATSAPP` in `client/.env.example`. Verified `community_support.test.js` (7/7), `listings.test.js` (12/12), `admin_dashboard.test.js`, and `npm run build --prefix client`. No browser verification run per user request. | Agent |

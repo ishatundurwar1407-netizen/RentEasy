@@ -10,6 +10,9 @@ const recommendationRoutes = require('./recommendation.routes');
 const providerRoutes = require('./provider.routes');
 const subscriptionRoutes = require('./subscription.routes');
 const adminRoutes = require('./admin.routes');
+const communityRoutes = require('./community.routes');
+const supportRoutes = require('./support.routes');
+const ambassadorRoutes = require('./ambassador.routes');
 
 const router = express.Router();
 
@@ -25,5 +28,8 @@ router.use('/recommendations', recommendationRoutes);
 router.use('/provider', providerRoutes);
 router.use('/subscriptions', subscriptionRoutes);
 router.use('/admin', adminRoutes);
+router.use('/community', communityRoutes);
+router.use('/support', supportRoutes);
+router.use('/ambassador', ambassadorRoutes);
 
 module.exports = router;

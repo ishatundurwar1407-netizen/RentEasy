@@ -9,7 +9,12 @@ const feedbackSchema = new mongoose.Schema(
     booking: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Booking',
-      required: [true, 'Feedback must be associated with a booking'],
+      default: null,
+    },
+    feedbackType: {
+      type: String,
+      enum: ['csat', 'general'],
+      default: 'csat',
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,

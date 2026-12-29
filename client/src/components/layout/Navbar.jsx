@@ -75,8 +75,9 @@ const Navbar = () => {
   const navLinks = [
     { name: 'Home', path: '/' },
     { name: 'Listings', path: '/listings' },
-    { name: 'Services', path: '/listings?category=mess,laundry,transport,healthcare' },
+    { name: 'Services', path: '/services' },
     { name: 'Community', path: '/community' },
+    { name: 'Help', path: '/help' },
     { name: 'About', path: '/about' },
   ];
 
@@ -110,9 +111,12 @@ const Navbar = () => {
             </div>
 
             {/* Desktop Navigation Links */}
-            <nav className="hidden lg:flex items-center gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
+            <nav className="hidden lg:flex items-center gap-5 xl:gap-7 text-sm font-semibold text-slate-600 dark:text-slate-300">
               {navLinks.map((link) => {
-                const isActive = location.pathname === link.path || (link.path !== '/' && location.pathname.startsWith(link.path.split('?')[0]));
+                const isActive =
+                  link.path === '/'
+                    ? location.pathname === '/'
+                    : location.pathname === link.path || location.pathname.startsWith(`${link.path}/`);
                 return (
                   <Link
                     key={link.name}

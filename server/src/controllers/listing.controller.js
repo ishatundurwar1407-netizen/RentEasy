@@ -64,6 +64,7 @@ const buildMatchQuery = (queryParams) => {
     q,
     location,
     category,
+    types,
     minPrice,
     maxPrice,
     genderType,
@@ -118,9 +119,17 @@ const buildMatchQuery = (queryParams) => {
     match.$and = andConditions;
   }
 
-  // 2. Category
-  if (category && category !== 'all') {
-    match.category = category;
+  // 2. Category / Multi-Type filtering (supports comma-separated values)
+  const rawTypes = types || category;
+  if (rawTypes && rawTypes !== 'all') {
+    const typeList = (Array.isArray(rawTypes) ? rawTypes : String(rawTypes).split(','))
+      .map((t) => t.trim().toLowerCase())
+      .filter((t) => t && t !== 'all');
+    if (typeList.length === 1) {
+      match.category = typeList[0];
+    } else if (typeList.length > 1) {
+      match.category = { $in: typeList };
+    }
   }
 
   // 3. Price Range

@@ -18,6 +18,8 @@ const Referral = require('./Referral');
 const ActivityLog = require('./ActivityLog');
 const AuditLog = require('./AuditLog');
 const PlatformSetting = require('./PlatformSetting');
+const AmbassadorApplication = require('./AmbassadorApplication');
+const ContactMessage = require('./ContactMessage');
 
 module.exports = {
   User,
@@ -36,4 +38,6 @@ module.exports = {
   ActivityLog,
   AuditLog,
   PlatformSetting,
+  AmbassadorApplication,
+  ContactMessage,
 };

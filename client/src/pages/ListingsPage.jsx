@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { 
   Search, SlidersHorizontal, Map, Grid, 
   MapPin, X, ArrowUpDown, ShieldCheck, 
-  ChevronLeft, ChevronRight, Layers, RefreshCw
+  ChevronLeft, ChevronRight, Layers, RefreshCw,
+  Utensils, Shirt, Bus, HeartPulse, ShoppingBag, Sparkles
 } from 'lucide-react';
 import api from '../services/api';
 import ListingCard from '../components/listings/ListingCard';
@@ -40,15 +41,37 @@ const isNearMitaoeLocation = (loc) => {
   ].includes(normalized);
 };
 
-const ListingsPage = () => {
+const SERVICE_CATEGORIES = ['mess', 'laundry', 'transport', 'healthcare', 'other'];
+
+const SERVICE_TABS = [
+  { id: 'all', label: 'All Services', icon: Sparkles },
+  { id: 'mess', label: 'Mess & Tiffins', icon: Utensils },
+  { id: 'laundry', label: 'Laundry', icon: Shirt },
+  { id: 'transport', label: 'Transport', icon: Bus },
+  { id: 'healthcare', label: 'Healthcare', icon: HeartPulse },
+  { id: 'other', label: 'Daily Needs', icon: ShoppingBag },
+];
+
+const ListingsPage = ({ mode = 'listings' }) => {
+  const isServicesMode = mode === 'services';
   const [searchParams, setSearchParams] = useSearchParams();
 
   // URL-Synced Filter States
   const queryParam = searchParams.get('q') || '';
   const categoryParam = searchParams.get('category') || '';
-  const typesParam = searchParams.get('types') ? searchParams.get('types').split(',') : (categoryParam ? [categoryParam] : []);
+  const typesParam = useMemo(() => {
+    const raw = searchParams.get('types')
+      ? searchParams.get('types').split(',').map((t) => t.trim()).filter(Boolean)
+      : categoryParam
+      ? categoryParam.split(',').map((t) => t.trim()).filter(Boolean)
+      : [];
+    if (isServicesMode) {
+      return raw.filter((t) => SERVICE_CATEGORIES.includes(t));
+    }
+    return raw;
+  }, [searchParams, categoryParam, isServicesMode]);
   const locationParam = searchParams.get('location') || 'All Alandi Areas';
-  const minPriceParam = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : 2000;
+  const minPriceParam = searchParams.get('minPrice') ? Number(searchParams.get('minPrice')) : (isServicesMode ? 0 : 2000);
   const maxPriceParam = searchParams.get('maxPrice') ? Number(searchParams.get('maxPrice')) : 50000;
   const facilitiesParam = searchParams.get('facilities') ? searchParams.get('facilities').split(',') : [];
   const genderTypeParam = searchParams.get('genderType') || '';
@@ -131,8 +154,10 @@ const ListingsPage = () => {
       params.append('category', typesParam[0]);
     } else if (typesParam.length > 1) {
       params.append('types', typesParam.join(','));
+    } else if (isServicesMode) {
+      params.append('types', SERVICE_CATEGORIES.join(','));
     }
-    if (minPriceParam > 2000) params.append('minPrice', String(minPriceParam));
+    if (minPriceParam > (isServicesMode ? 0 : 2000)) params.append('minPrice', String(minPriceParam));
     if (maxPriceParam < 50000) params.append('maxPrice', String(maxPriceParam));
     if (facilitiesParam.length > 0) params.append('facilities', facilitiesParam.join(','));
     if (genderTypeParam) params.append('genderType', genderTypeParam);
@@ -159,7 +184,7 @@ const ListingsPage = () => {
     queryParam, locationParam, typesParam, minPriceParam, maxPriceParam, 
     facilitiesParam, genderTypeParam, verifiedOnlyParam, 
     availableOnlyParam, minRatingParam, maxDistanceRaw, maxDistanceParam, 
-    sortParam, pageParam
+    sortParam, pageParam, isServicesMode
   ]);
 
   // Query Backend Listings API
@@ -209,7 +234,7 @@ const ListingsPage = () => {
         });
       });
     }
-    if (minPriceParam > 2000 || maxPriceParam < 50000) {
+    if (minPriceParam > (isServicesMode ? 0 : 2000) || maxPriceParam < 50000) {
       chips.push({
         key: 'price',
         label: `₹${minPriceParam.toLocaleString()} – ₹${maxPriceParam.toLocaleString()}`,
@@ -259,10 +284,15 @@ const ListingsPage = () => {
               <span>Alandi & Pune Campus Area (Near MITAOE)</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
-              Student Housing & Essential Services
+              {isServicesMode
+                ? 'Essential Campus Services'
+                : 'Student Housing & Essential Services'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Showing <span className="font-bold text-slate-900 dark:text-white">{total}</span> verified stays & local partners
+              Showing <span className="font-bold text-slate-900 dark:text-white">{total}</span>{' '}
+              {isServicesMode
+                ? 'verified messes, laundry, transport, healthcare & daily needs partners'
+                : 'verified stays & local partners'}
             </p>
           </div>
 
@@ -350,6 +380,44 @@ const ListingsPage = () => {
 
         </div>
 
+        {/* Service Category Quick Tabs (Services Page only) */}
+        {isServicesMode && (
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {SERVICE_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isSelected =
+                tab.id === 'all'
+                  ? typesParam.length === 0
+                  : typesParam.length === 1 && typesParam[0] === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete('category');
+                    if (tab.id === 'all') {
+                      next.delete('types');
+                    } else {
+                      next.set('types', tab.id);
+                    }
+                    next.set('page', '1');
+                    setSearchParams(next);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition-all shrink-0 ${
+                    isSelected
+                      ? 'bg-brand-blue text-white border-brand-blue shadow-xs'
+                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-brand-blue/50 hover:text-brand-blue'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Search Bar & Active Filter Chips */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
@@ -429,6 +497,8 @@ const ListingsPage = () => {
             onFilterChange={updateQueryParam}
             onResetFilters={resetAllFilters}
             totalResults={total}
+            allowedTypes={isServicesMode ? SERVICE_CATEGORIES : null}
+            showGenderFilter={!isServicesMode}
           />
         </aside>
 
@@ -593,6 +663,8 @@ const ListingsPage = () => {
               onClose={() => setIsMobileFilterOpen(false)}
               isMobile={true}
               totalResults={total}
+              allowedTypes={isServicesMode ? SERVICE_CATEGORIES : null}
+              showGenderFilter={!isServicesMode}
             />
           </div>
         </div>

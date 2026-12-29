@@ -180,28 +180,33 @@ const Footer = () => {
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-400">
               <li>
-                <Link to="/listings?category=mess" className="hover:text-brand-blue transition-colors">
-                  Messes & Tiffin Subscriptions
+                <Link to="/services" className="hover:text-brand-blue transition-colors font-semibold text-slate-800 dark:text-slate-200">
+                  All Campus Services
                 </Link>
               </li>
               <li>
-                <Link to="/listings?category=laundry" className="hover:text-brand-blue transition-colors">
+                <Link to="/services?types=mess" className="hover:text-brand-blue transition-colors">
+                  Messes &amp; Tiffin Subscriptions
+                </Link>
+              </li>
+              <li>
+                <Link to="/services?types=laundry" className="hover:text-brand-blue transition-colors">
                   Doorstep Laundry
                 </Link>
               </li>
               <li>
-                <Link to="/listings?category=transport" className="hover:text-brand-blue transition-colors">
-                  Campus Shuttles & Autos
+                <Link to="/services?types=transport" className="hover:text-brand-blue transition-colors">
+                  Campus Shuttles &amp; Autos
                 </Link>
               </li>
               <li>
-                <Link to="/listings?category=healthcare" className="hover:text-brand-blue transition-colors">
-                  24/7 Clinics & Pharmacies
+                <Link to="/services?types=healthcare" className="hover:text-brand-blue transition-colors">
+                  24/7 Clinics &amp; Pharmacies
                 </Link>
               </li>
               <li>
                 <Link to="/community" className="hover:text-brand-blue transition-colors">
-                  Student Community Tips
+                  Student Community Forum
                 </Link>
               </li>
             </ul>
@@ -210,7 +215,7 @@ const Footer = () => {
           {/* Column 3: For Providers */}
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white mb-4">
-              For Property Owners
+              Company &amp; Support
             </h4>
             <ul className="space-y-2.5 text-sm text-slate-600 dark:text-slate-400">
               <li>
@@ -219,18 +224,23 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <Link to="/provider/plans" className="hover:text-brand-blue transition-colors">
+                <Link to="/ambassador" className="hover:text-brand-blue transition-colors font-semibold">
+                  Student Ambassador Program
+                </Link>
+              </li>
+              <li>
+                <Link to="/provider?tab=subscription" className="hover:text-brand-blue transition-colors">
                   Provider Subscription Plans
                 </Link>
               </li>
               <li>
-                <Link to="/provider/guidelines" className="hover:text-brand-blue transition-colors">
-                  Verification Audit Process
+                <Link to="/help" className="hover:text-brand-blue transition-colors">
+                  Help Center &amp; FAQs
                 </Link>
               </li>
               <li>
-                <Link to="/provider/dashboard" className="hover:text-brand-blue transition-colors">
-                  Owner Dashboard
+                <Link to="/contact" className="hover:text-brand-blue transition-colors">
+                  Contact Us
                 </Link>
               </li>
               <li>
@@ -253,11 +263,14 @@ const Footer = () => {
             <Link to="/privacy" className="hover:text-slate-900 dark:hover:text-white transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/refund" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+            <Link to="/terms#refund" className="hover:text-slate-900 dark:hover:text-white transition-colors">
               Refund Policy
             </Link>
-            <Link to="/safety" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+            <Link to="/about#safety" className="hover:text-slate-900 dark:hover:text-white transition-colors">
               Student Safety
+            </Link>
+            <Link to="/contact" className="hover:text-slate-900 dark:hover:text-white transition-colors">
+              Contact
             </Link>
           </div>
         </div>

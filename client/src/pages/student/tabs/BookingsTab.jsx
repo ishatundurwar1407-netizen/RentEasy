@@ -14,12 +14,14 @@ import {
   ShieldCheck,
   UserCheck,
   ExternalLink,
+  Star,
 } from 'lucide-react';
 import bookingService from '../../../services/bookingService';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Modal } from '../../../components/common/Modal';
 import { EmptyState } from '../../../components/common/EmptyState';
+import CsatFeedbackModal from '../../../components/support/CsatFeedbackModal';
 import showToast from '../../../components/common/Toast';
 
 const TIMELINE_STEPS = [
@@ -114,9 +116,11 @@ const StatusTimeline = ({ status }) => {
   );
 };
 
-const BookingsTab = ({ bookings, isLoading, onRefresh }) => {
+const BookingsTab = ({ bookings, ratedBookingIds = [], onCsatSubmitted, isLoading, onRefresh }) => {
   const [filter, setFilter] = useState('all');
   const [busyId, setBusyId] = useState(null);
+  const [csatTarget, setCsatTarget] = useState(null);
+  const ratedSet = new Set(ratedBookingIds.map(String));
 
   // Payment confirmation modal
   const [payModal, setPayModal] = useState({ open: false, booking: null, order: null });
@@ -350,6 +354,23 @@ const BookingsTab = ({ bookings, isLoading, onRefresh }) => {
                   <StatusTimeline status={booking.status} />
                 </div>
 
+                {/* Post-Booking CSAT Prompt */}
+                {booking.status === 'completed' && !ratedSet.has(String(booking._id)) && (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 text-xs">
+                    <span className="font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                      <Star className="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+                      How was your move-in? Rate this stay to help fellow MITAOE students.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCsatTarget(booking)}
+                      className="font-bold text-brand-orange hover:underline shrink-0 text-left sm:text-right"
+                    >
+                      Give Star Rating →
+                    </button>
+                  </div>
+                )}
+
                 {/* Action Row */}
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-3">
@@ -365,6 +386,22 @@ const BookingsTab = ({ bookings, isLoading, onRefresh }) => {
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    {booking.status === 'completed' && !ratedSet.has(String(booking._id)) && (
+                      <Button
+                        variant="accent"
+                        size="sm"
+                        icon={Star}
+                        onClick={() => setCsatTarget(booking)}
+                      >
+                        Rate Stay (CSAT)
+                      </Button>
+                    )}
+                    {booking.status === 'completed' && ratedSet.has(String(booking._id)) && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        Rated
+                      </span>
+                    )}
                     {hasReceipt && (
                       <Button
                         variant="outline"
@@ -611,6 +648,15 @@ const BookingsTab = ({ bookings, isLoading, onRefresh }) => {
           </div>
         ) : null}
       </Modal>
+
+      <CsatFeedbackModal
+        isOpen={Boolean(csatTarget)}
+        onClose={() => setCsatTarget(null)}
+        booking={csatTarget}
+        onSubmitted={() => {
+          onCsatSubmitted?.();
+        }}
+      />
     </div>
   );
 };

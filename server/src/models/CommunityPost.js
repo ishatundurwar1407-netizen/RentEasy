@@ -26,6 +26,53 @@ const communityPostSchema = new mongoose.Schema(
       type: [String],
       default: ['mitaoe', 'campus-tips'],
     },
+    category: {
+      type: String,
+      enum: ['tips', 'recommendations', 'questions'],
+      default: 'tips',
+    },
+    area: {
+      type: String,
+      default: 'Alandi',
+      trim: true,
+    },
+    college: {
+      type: String,
+      default: 'MITAOE, Alandi',
+      trim: true,
+    },
+    recommendedListing: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Listing',
+      default: null,
+    },
+    reports: [
+      {
+        user: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'User',
+          required: true,
+        },
+        reason: {
+          type: String,
+          required: true,
+          trim: true,
+          maxlength: 300,
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
+    reportedCount: {
+      type: Number,
+      default: 0,
+    },
+    isHidden: {
+      type: Boolean,
+      default: false,
+    },
     likes: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -71,6 +118,10 @@ const communityPostSchema = new mongoose.Schema(
 // Indexes
 communityPostSchema.index({ author: 1 });
 communityPostSchema.index({ tags: 1 });
+communityPostSchema.index({ category: 1 });
+communityPostSchema.index({ area: 1 });
+communityPostSchema.index({ college: 1 });
+communityPostSchema.index({ isHidden: 1 });
 communityPostSchema.index({ createdAt: -1 });
 
 const CommunityPost = mongoose.model('CommunityPost', communityPostSchema);

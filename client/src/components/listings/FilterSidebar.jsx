@@ -49,7 +49,12 @@ export const FilterSidebar = ({
   onClose,
   isMobile = false,
   totalResults = 0,
+  allowedTypes = null,
+  showGenderFilter = true,
 }) => {
+  const visibleServiceTypes = allowedTypes
+    ? serviceTypes.filter((t) => allowedTypes.includes(t.id))
+    : serviceTypes;
   // Local collapsible section toggles
   const [openSections, setOpenSections] = useState({
     location: true,
@@ -172,7 +177,7 @@ export const FilterSidebar = ({
 
           {openSections.types && (
             <div className="space-y-2 pt-1">
-              {serviceTypes.map((type) => {
+              {visibleServiceTypes.map((type) => {
                 const checked = (filters.types || []).includes(type.id);
                 return (
                   <label
@@ -279,6 +284,7 @@ export const FilterSidebar = ({
         </div>
 
         {/* 4. Gender Suitability (Radio Pills) */}
+        {showGenderFilter && (
         <div className="pt-5 space-y-3">
           <button
             type="button"
@@ -315,6 +321,7 @@ export const FilterSidebar = ({
             </div>
           )}
         </div>
+        )}
 
         {/* 5. Facilities Multi-Checklist */}
         <div className="pt-5 space-y-3">

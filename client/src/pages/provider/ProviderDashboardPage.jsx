@@ -10,6 +10,7 @@ import {
   BarChart3,
   ShieldCheck,
   Crown,
+  LifeBuoy,
   Menu,
   X,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ import SubscriptionTab from './tabs/SubscriptionTab';
 import ListingFormModal from './tabs/ListingFormModal';
 import ProviderBookingsPage from './ProviderBookingsPage';
 import MessagesTab from '../student/tabs/MessagesTab';
+import SupportTicketsPanel from '../../components/support/SupportTicketsPanel';
 
 const SIDEBAR_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -39,6 +41,7 @@ const SIDEBAR_ITEMS = [
   { id: 'earnings', label: 'Earnings', icon: BarChart3 },
   { id: 'verification', label: 'Verification', icon: ShieldCheck },
   { id: 'subscription', label: 'Subscription', icon: Crown },
+  { id: 'support', label: 'Support Tickets', icon: LifeBuoy },
 ];
 
 const VALID_TABS = new Set(SIDEBAR_ITEMS.map((item) => item.id));
@@ -443,6 +446,13 @@ const ProviderDashboardPage = () => {
               subData={subData}
               isLoading={loadingSubscription}
               onRefresh={handleSubscriptionChanged}
+            />
+          )}
+
+          {activeTab === 'support' && (
+            <SupportTicketsPanel
+              title="Provider Support Tickets"
+              subtitle="Raise verification, payout, or tenant questions and track status here."
             />
           )}
         </main>

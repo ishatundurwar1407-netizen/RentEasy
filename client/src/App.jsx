@@ -15,9 +15,16 @@ import ProviderDashboardPage from './pages/provider/ProviderDashboardPage';
 import ProviderBookingsPage from './pages/provider/ProviderBookingsPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import ListingsPage from './pages/ListingsPage';
+import ServicesPage from './pages/ServicesPage';
 import ListingDetailPage from './pages/ListingDetailPage';
 import CommunityPage from './pages/CommunityPage';
+import HelpCenterPage from './pages/HelpCenterPage';
 import AboutPage from './pages/AboutPage';
+import ContactPage from './pages/ContactPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import TermsPage from './pages/TermsPage';
+import AmbassadorPage from './pages/AmbassadorPage';
+import NotFoundPage from './pages/NotFoundPage';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import RoleRoute from './components/common/RoleRoute';
 
@@ -42,9 +49,15 @@ function App() {
                 
                 {/* Discovery & Listings Routes */}
                 <Route path="listings" element={<ListingsPage />} />
+                <Route path="services" element={<ServicesPage />} />
                 <Route path="listings/:id" element={<ListingDetailPage />} />
                 <Route path="community" element={<CommunityPage />} />
+                <Route path="help" element={<HelpCenterPage />} />
                 <Route path="about" element={<AboutPage />} />
+                <Route path="contact" element={<ContactPage />} />
+                <Route path="privacy" element={<PrivacyPolicyPage />} />
+                <Route path="terms" element={<TermsPage />} />
+                <Route path="ambassador" element={<AmbassadorPage />} />
 
                 {/* Auth Routes */}
                 <Route path="login" element={<LoginPage />} />
@@ -111,18 +124,7 @@ function App() {
                 />
 
                 {/* 404 Catch-All */}
-                <Route
-                  path="*"
-                  element={
-                    <div className="py-24 text-center space-y-3">
-                      <h2 className="text-2xl font-bold dark:text-white">Page Not Found</h2>
-                      <p className="text-slate-500 text-sm">The requested page does not exist.</p>
-                      <a href="/" className="inline-block text-xs font-bold text-brand-blue hover:underline">
-                        Return Home
-                      </a>
-                    </div>
-                  }
-                />
+                <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Routes>
           </Router>

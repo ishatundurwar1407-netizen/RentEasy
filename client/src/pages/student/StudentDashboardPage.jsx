@@ -9,6 +9,7 @@ import {
   Sparkles,
   UserCog,
   Gift,
+  LifeBuoy,
   Menu,
   X,
 } from 'lucide-react';
@@ -17,6 +18,7 @@ import authService from '../../services/auth.service';
 import bookingService from '../../services/bookingService';
 import reviewService from '../../services/reviewService';
 import recommendationService from '../../services/recommendationService';
+import supportService from '../../services/supportService';
 import { getSocket } from '../../services/socket';
 import showToast from '../../components/common/Toast';
 
@@ -28,6 +30,7 @@ import MessagesTab from './tabs/MessagesTab';
 import RecommendationsTab from './tabs/RecommendationsTab';
 import PreferencesTab from './tabs/PreferencesTab';
 import ReferralsTab from './tabs/ReferralsTab';
+import SupportTicketsPanel from '../../components/support/SupportTicketsPanel';
 
 const SIDEBAR_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -38,6 +41,7 @@ const SIDEBAR_ITEMS = [
   { id: 'recommendations', label: 'Recommendations', icon: Sparkles },
   { id: 'preferences', label: 'Profile and Preferences', icon: UserCog },
   { id: 'referrals', label: 'Referrals', icon: Gift },
+  { id: 'support', label: 'Support Tickets', icon: LifeBuoy },
 ];
 
 const VALID_TABS = new Set(SIDEBAR_ITEMS.map((item) => item.id));
@@ -64,6 +68,7 @@ const StudentDashboardPage = () => {
     meta: null,
   });
   const [referralData, setReferralData] = useState(null);
+  const [csatState, setCsatState] = useState({ pendingBookings: [], ratedBookingIds: [] });
 
   const [loadingCore, setLoadingCore] = useState(true);
   const [loadingRecs, setLoadingRecs] = useState(true);
@@ -152,6 +157,18 @@ const StudentDashboardPage = () => {
     }
   }, []);
 
+  const fetchCsatEligibility = useCallback(async () => {
+    try {
+      const data = await supportService.getEligibleCsatBookings();
+      setCsatState({
+        pendingBookings: data?.pendingBookings || [],
+        ratedBookingIds: data?.ratedBookingIds || [],
+      });
+    } catch {
+      // silent fallback
+    }
+  }, []);
+
   // Initial parallel fetch
   useEffect(() => {
     let active = true;
@@ -163,6 +180,7 @@ const StudentDashboardPage = () => {
         fetchReviews(),
         fetchRecentlyViewed(),
         fetchRecommendations(),
+        fetchCsatEligibility(),
       ]);
       if (active) setLoadingCore(false);
     };
@@ -170,7 +188,7 @@ const StudentDashboardPage = () => {
     return () => {
       active = false;
     };
-  }, [fetchBookings, fetchSaved, fetchReviews, fetchRecentlyViewed, fetchRecommendations]);
+  }, [fetchBookings, fetchSaved, fetchReviews, fetchRecentlyViewed, fetchRecommendations, fetchCsatEligibility]);
 
   // Lazy load referrals when tab opened
   useEffect(() => {
@@ -340,6 +358,7 @@ const StudentDashboardPage = () => {
               recentlyViewed={recentlyViewed}
               recommendations={recData.recommendations}
               isColdStart={recData.isColdStart}
+              pendingCsatBookings={csatState.pendingBookings}
               isLoading={loadingCore}
               onNavigateTab={navigateTab}
             />
@@ -348,6 +367,8 @@ const StudentDashboardPage = () => {
           {activeTab === 'bookings' && (
             <BookingsTab
               bookings={bookings}
+              ratedBookingIds={csatState.ratedBookingIds}
+              onCsatSubmitted={fetchCsatEligibility}
               isLoading={loadingCore}
               onRefresh={fetchBookings}
             />
@@ -393,6 +414,13 @@ const StudentDashboardPage = () => {
 
           {activeTab === 'referrals' && (
             <ReferralsTab referralData={referralData} isLoading={loadingReferrals} />
+          )}
+
+          {activeTab === 'support' && (
+            <SupportTicketsPanel
+              title="My Support Tickets"
+              subtitle="Track open disputes, refund requests, and responses from our Alandi helpdesk."
+            />
           )}
         </main>
       </div>

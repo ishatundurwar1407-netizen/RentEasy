@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../components/layout/Navbar';
 import Footer from '../components/layout/Footer';
+import WhatsAppSupportButton from '../components/common/WhatsAppSupportButton';
 
 const RootLayout = () => {
   return (
@@ -11,6 +12,7 @@ const RootLayout = () => {
         <Outlet />
       </main>
       <Footer />
+      <WhatsAppSupportButton />
     </div>
   );
 };
