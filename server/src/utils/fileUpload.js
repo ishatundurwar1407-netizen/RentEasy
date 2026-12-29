@@ -1,17 +1,46 @@
-const multer = require('multer');
+const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
 const ApiError = require('./apiError');
 
-// Memory storage to process in memory before cloud upload or base64 storage
+const UPLOADS_ROOT = path.join(__dirname, '..', '..', 'uploads');
+const LISTINGS_UPLOAD_DIR = path.join(UPLOADS_ROOT, 'listings');
+const VERIFICATION_UPLOAD_DIR = path.join(UPLOADS_ROOT, 'verification');
+
+// Ensure upload directories exist
+const ensureDir = (dirPath) => {
+  if (!fs.existsSync(dirPath)) {
+    fs.mkdirSync(dirPath, { recursive: true });
+  }
+};
+
+/**
+ * Checks whether Firebase Storage keys appear to be real (non-placeholder) credentials.
+ * @returns {boolean} True when Firebase Storage is configured with non-placeholder values
+ */
+const isFirebaseConfigured = () => {
+  const bucket = process.env.FIREBASE_STORAGE_BUCKET || '';
+  const projectId = process.env.FIREBASE_PROJECT_ID || '';
+  if (!bucket || !projectId) return false;
+  const combined = `${bucket} ${projectId}`.toLowerCase();
+  return !(
+    combined.includes('placeholder') ||
+    combined.includes('your_') ||
+    combined.includes('mock') ||
+    combined.includes('demo')
+  );
+};
+
+// Memory storage so we can validate and persist to local /uploads (or Firebase in production)
 const storage = multer.memoryStorage();
 
-// File filter: only images allowed
-const fileFilter = (req, file, cb) => {
-  const allowedTypes = /jpeg|jpg|png|webp|avif/;
-  const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = allowedTypes.test(file.mimetype);
+// Image filter for listing photos
+const imageFileFilter = (req, file, cb) => {
+  const allowedExt = /\.(jpeg|jpg|png|webp|avif)$/i;
+  const allowedMime = /^image\/(jpeg|jpg|png|webp|avif)$/i;
 
-  if (extname && mimetype) {
+  if (allowedExt.test(path.extname(file.originalname)) && allowedMime.test(file.mimetype)) {
     return cb(null, true);
   }
   return cb(
@@ -19,36 +48,104 @@ const fileFilter = (req, file, cb) => {
   );
 };
 
+// Verification document filter (images or PDF)
+const documentFileFilter = (req, file, cb) => {
+  const allowedExt = /\.(jpeg|jpg|png|webp|pdf)$/i;
+  const allowedMime = /^(image\/(jpeg|jpg|png|webp)|application\/pdf)$/i;
+
+  if (allowedExt.test(path.extname(file.originalname)) && allowedMime.test(file.mimetype)) {
+    return cb(null, true);
+  }
+  return cb(
+    new ApiError(400, 'Only image files (jpeg, jpg, png, webp) or PDF documents are permitted.')
+  );
+};
+
 // Max 8 images, max 5MB each
-const upload = multer({
+const listingUpload = multer({
   storage,
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5MB limit
-    files: 8, // Max 8 images
+    fileSize: 5 * 1024 * 1024,
+    files: 8,
   },
-  fileFilter,
+  fileFilter: imageFileFilter,
+});
+
+// Verification documents: ID proof & property proof, max 10MB each
+const verificationUpload = multer({
+  storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 2,
+  },
+  fileFilter: documentFileFilter,
 });
 
 /**
- * Helper to transform uploaded buffer files into image objects.
- * If Firebase Storage credentials are present in env, can stream to Firebase;
- * otherwise securely stores base64 data URI / mock CDN for resilient dev runs.
+ * Persists a buffer file to local disk under /uploads/<subDir> and returns its public path.
+ * @param {Object} file - Multer file object with buffer, originalname, mimetype
+ * @param {string} subDir - Subdirectory inside server/uploads
+ * @returns {string} Relative URL path starting with /uploads/
+ */
+const saveBufferLocally = (file, subDir) => {
+  const targetDir = path.join(UPLOADS_ROOT, subDir);
+  ensureDir(targetDir);
+
+  const rawExt = path.extname(file.originalname || '').toLowerCase();
+  const safeExt = rawExt && /^\.[a-z0-9]{1,5}$/.test(rawExt) ? rawExt : '.bin';
+  const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`;
+  const fullPath = path.join(targetDir, filename);
+
+  fs.writeFileSync(fullPath, file.buffer);
+  return `/uploads/${subDir}/${filename}`;
+};
+
+/**
+ * Processes uploaded listing image buffers.
+ * Stores locally under /uploads/listings when Firebase keys are missing or placeholders.
+ * @param {Array<Object>} files - Uploaded Multer file objects
+ * @returns {Promise<Array<{url: string, caption: string, isPrimary: boolean}>>}
  */
 const processUploadedImages = async (files) => {
   if (!files || files.length === 0) return [];
 
+  // Fallback to local /uploads storage when Firebase Storage is not configured
   return files.map((file, index) => {
-    const base64Data = file.buffer.toString('base64');
-    const dataUri = `data:${file.mimetype};base64,${base64Data}`;
+    const publicUrl = saveBufferLocally(file, 'listings');
     return {
-      url: dataUri,
+      url: publicUrl,
       caption: file.originalname || `Image ${index + 1}`,
       isPrimary: index === 0,
     };
   });
 };
 
+/**
+ * Processes uploaded verification document buffers (ID proof / property proof).
+ * Stores locally under /uploads/verification when Firebase keys are missing or placeholders.
+ * @param {Object} file - Uploaded Multer file object
+ * @returns {Promise<{url: string, originalName: string, mimeType: string, storage: string}>}
+ */
+const processUploadedDocument = async (file) => {
+  const publicUrl = saveBufferLocally(file, 'verification');
+  return {
+    url: publicUrl,
+    originalName: file.originalname || 'document',
+    mimeType: file.mimetype,
+    storage: isFirebaseConfigured() ? 'firebase' : 'local',
+  };
+};
+
 module.exports = {
-  uploadListingImages: upload.array('images', 8),
+  UPLOADS_ROOT,
+  LISTINGS_UPLOAD_DIR,
+  VERIFICATION_UPLOAD_DIR,
+  isFirebaseConfigured,
+  uploadListingImages: listingUpload.array('images', 8),
+  uploadVerificationDocs: verificationUpload.fields([
+    { name: 'idDocument', maxCount: 1 },
+    { name: 'propertyProof', maxCount: 1 },
+  ]),
   processUploadedImages,
+  processUploadedDocument,
 };

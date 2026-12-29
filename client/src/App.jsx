@@ -11,6 +11,7 @@ import RegisterPage from './pages/RegisterPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import ProfilePage from './pages/ProfilePage';
 import StudentDashboardPage from './pages/student/StudentDashboardPage';
+import ProviderDashboardPage from './pages/provider/ProviderDashboardPage';
 import ProviderBookingsPage from './pages/provider/ProviderBookingsPage';
 import ListingsPage from './pages/ListingsPage';
 import ListingDetailPage from './pages/ListingDetailPage';
@@ -73,13 +74,18 @@ function App() {
                   path="student/dashboard"
                   element={<Navigate to="/dashboard" replace />}
                 />
+                {/* Provider Dashboard (Provider role only) */}
                 <Route
-                  path="provider/dashboard"
+                  path="provider"
                   element={
-                    <RoleRoute allowedRoles={['provider', 'admin']}>
-                      <ProfilePage />
+                    <RoleRoute allowedRoles={['provider']}>
+                      <ProviderDashboardPage />
                     </RoleRoute>
                   }
+                />
+                <Route
+                  path="provider/dashboard"
+                  element={<Navigate to="/provider" replace />}
                 />
                 <Route
                   path="provider/bookings"

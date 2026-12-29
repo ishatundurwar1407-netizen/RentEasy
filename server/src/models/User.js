@@ -119,7 +119,16 @@ const userSchema = new mongoose.Schema(
     providerDetails: {
       businessName: { type: String, default: '', trim: true },
       idDocumentUrl: { type: String, default: '' },
+      propertyProofUrl: { type: String, default: '' },
       gstNumber: { type: String, default: '', trim: true },
+      verificationStatus: {
+        type: String,
+        enum: ['unverified', 'pending', 'verified', 'rejected'],
+        default: 'unverified',
+      },
+      verificationRejectionReason: { type: String, default: '' },
+      verificationSubmittedAt: { type: Date },
+      verificationVerifiedAt: { type: Date },
     },
   },
   {

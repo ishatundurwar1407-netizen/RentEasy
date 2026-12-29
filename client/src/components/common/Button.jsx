@@ -18,6 +18,7 @@ export const Button = React.forwardRef(({
   disabled = false,
   icon: Icon,
   iconPosition = 'left',
+  fullWidth = false,
   className = '',
   type = 'button',
   ariaLabel,
@@ -36,6 +37,7 @@ export const Button = React.forwardRef(({
   };
 
   const sizes = {
+    xs: 'text-[11px] px-2.5 py-1 gap-1 rounded-lg',
     sm: 'text-xs px-3 py-1.5 gap-1.5',
     md: 'text-sm px-4 py-2.5 gap-2',
     lg: 'text-base px-6 py-3.5 gap-2.5 rounded-2xl',
@@ -51,7 +53,7 @@ export const Button = React.forwardRef(({
       onClick={onClick}
       aria-busy={isLoading}
       aria-label={ariaLabel}
-      className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${className}`}
+      className={`${baseStyles} ${variants[variant] || variants.primary} ${sizes[size] || sizes.md} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...props}
     >
       {isLoading ? (

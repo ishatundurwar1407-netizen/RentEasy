@@ -6,6 +6,10 @@ const asyncHandler = require('../middleware/asyncHandler');
 const ApiError = require('../utils/apiError');
 const ApiResponse = require('../utils/apiResponse');
 const { processUploadedImages } = require('../utils/fileUpload');
+const {
+  enforceListingLimit,
+  getProviderSubscriptionSummary,
+} = require('../services/subscription.service');
 
 // Default landmark: MITAOE Alandi coordinates [longitude, latitude]
 const MITAOE_COORDINATES = [73.8912, 18.6756];
@@ -181,13 +185,13 @@ const getListings = asyncHandler(async (req, res, next) => {
 
   const matchQuery = buildMatchQuery(req.query);
 
-  // Sorting definitions
+  // Sorting definitions (featured listings receive ranking boost across discovery sorts)
   let sortCriteria = { isFeatured: -1, createdAt: -1 };
-  if (effectiveSort === 'popularity') sortCriteria = { views: -1, reviewCount: -1 };
-  if (effectiveSort === 'price_asc') sortCriteria = { price: 1 };
-  if (effectiveSort === 'price_desc') sortCriteria = { price: -1 };
-  if (effectiveSort === 'rating_desc') sortCriteria = { avgRating: -1, reviewCount: -1 };
-  if (effectiveSort === 'newest') sortCriteria = { createdAt: -1 };
+  if (effectiveSort === 'popularity') sortCriteria = { isFeatured: -1, views: -1, reviewCount: -1 };
+  if (effectiveSort === 'price_asc') sortCriteria = { price: 1, isFeatured: -1 };
+  if (effectiveSort === 'price_desc') sortCriteria = { price: -1, isFeatured: -1 };
+  if (effectiveSort === 'rating_desc') sortCriteria = { isFeatured: -1, avgRating: -1, reviewCount: -1 };
+  if (effectiveSort === 'newest') sortCriteria = { isFeatured: -1, createdAt: -1 };
 
   // Case A: Geo-Spatial query using $geoNear when lat and lng are provided
   if (lat && lng) {
@@ -233,9 +237,9 @@ const getListings = asyncHandler(async (req, res, next) => {
       },
     ];
 
-    // If sorting by nearest, sort by distanceMeters; otherwise apply requested sort
+    // If sorting by nearest, boost featured listings while keeping proximity order
     if (effectiveSort === 'nearest') {
-      pipeline.push({ $sort: { distanceMeters: 1 } });
+      pipeline.push({ $sort: { isFeatured: -1, distanceMeters: 1 } });
     } else {
       pipeline.push({ $sort: sortCriteria });
     }
@@ -269,7 +273,7 @@ const getListings = asyncHandler(async (req, res, next) => {
 
   // Case B: Standard search query (No lat/lng)
   if (effectiveSort === 'nearest') {
-    sortCriteria = { distanceFromCollege: 1 };
+    sortCriteria = { isFeatured: -1, distanceFromCollege: 1 };
   }
 
   const total = await Listing.countDocuments(matchQuery);
@@ -395,10 +399,32 @@ const getListingById = asyncHandler(async (req, res, next) => {
  * @access  Private (Provider, Admin)
  */
 const createListing = asyncHandler(async (req, res, next) => {
+  const desiredStatus = req.body.status === 'inactive' ? 'inactive' : 'active';
+  let subSummary = null;
+
+  // Enforce subscription plan active listing limit for providers
+  if (req.user.role === 'provider' && desiredStatus === 'active') {
+    subSummary = await enforceListingLimit(req.user.id);
+  }
+
   const listingData = {
     ...req.body,
     provider: req.user.id,
+    status: desiredStatus,
   };
+
+  // Prevent providers from self-setting arbitrary verification or featured flags
+  if (req.user.role === 'provider') {
+    delete listingData.verificationStatus;
+    delete listingData.verifiedBy;
+    delete listingData.verifiedAt;
+    listingData.isFeatured = false;
+    if (subSummary?.tier === 'premium') {
+      listingData.isFeatured = true;
+    } else if (subSummary?.tier === 'basic' && subSummary.boostedCount === 0) {
+      listingData.isFeatured = true;
+    }
+  }
 
   // Process uploaded images from Multer
   let processedImages = [];
@@ -406,6 +432,13 @@ const createListing = asyncHandler(async (req, res, next) => {
     processedImages = await processUploadedImages(req.files);
   } else if (req.body.images && Array.isArray(req.body.images)) {
     processedImages = req.body.images;
+  } else if (typeof req.body.images === 'string') {
+    try {
+      const parsed = JSON.parse(req.body.images);
+      if (Array.isArray(parsed)) processedImages = parsed;
+    } catch {
+      // ignore invalid JSON string
+    }
   }
 
   if (processedImages.length > 0) {
@@ -416,7 +449,7 @@ const createListing = asyncHandler(async (req, res, next) => {
   if (req.body.coordinates) {
     const coords = Array.isArray(req.body.coordinates)
       ? req.body.coordinates.map(Number)
-      : JSON.parse(req.body.coordinates);
+      : JSON.parse(req.body.coordinates).map(Number);
     listingData.location = {
       type: 'Point',
       coordinates: coords,
@@ -428,7 +461,10 @@ const createListing = asyncHandler(async (req, res, next) => {
     try {
       listingData.facilities = JSON.parse(listingData.facilities);
     } catch {
-      listingData.facilities = listingData.facilities.split(',').map((s) => s.trim());
+      listingData.facilities = listingData.facilities
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     }
   }
 
@@ -436,7 +472,10 @@ const createListing = asyncHandler(async (req, res, next) => {
     try {
       listingData.rules = JSON.parse(listingData.rules);
     } catch {
-      listingData.rules = listingData.rules.split(',').map((s) => s.trim());
+      listingData.rules = listingData.rules
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     }
   }
 
@@ -469,22 +508,92 @@ const updateListing = asyncHandler(async (req, res, next) => {
     return next(new ApiError(403, 'You are not authorized to update this listing.'));
   }
 
+  // Enforce plan limit if provider is reactivating a paused/archived listing
+  if (
+    req.user.role === 'provider' &&
+    req.body.status === 'active' &&
+    listing.status !== 'active'
+  ) {
+    await enforceListingLimit(req.user.id, { excludeListingId: listing._id });
+  }
+
   const updateData = { ...req.body };
 
-  // Process any newly uploaded images
+  // Prevent providers from mutating verification fields directly
+  if (req.user.role === 'provider') {
+    delete updateData.verificationStatus;
+    delete updateData.verifiedBy;
+    delete updateData.verifiedAt;
+    delete updateData.isFeatured;
+    delete updateData.provider;
+    if (updateData.status === 'active' && listing.status !== 'active') {
+      const subSummary = await getProviderSubscriptionSummary(req.user.id);
+      if (subSummary.tier === 'premium') {
+        updateData.isFeatured = true;
+      }
+    }
+  }
+
+  // Handle retained existing images + newly uploaded images
+  let baseImages = listing.images || [];
+  if (req.body.existingImages !== undefined) {
+    try {
+      const parsedExisting =
+        typeof req.body.existingImages === 'string'
+          ? JSON.parse(req.body.existingImages)
+          : req.body.existingImages;
+      if (Array.isArray(parsedExisting)) {
+        baseImages = parsedExisting;
+      }
+    } catch {
+      // keep existing images if malformed
+    }
+    delete updateData.existingImages;
+  }
+
   if (req.files && req.files.length > 0) {
     const newImages = await processUploadedImages(req.files);
-    updateData.images = [...(listing.images || []), ...newImages].slice(0, 8);
+    updateData.images = [...baseImages, ...newImages]
+      .slice(0, 8)
+      .map((img, idx) => ({ ...img, isPrimary: idx === 0 }));
+  } else if (req.body.existingImages !== undefined) {
+    updateData.images = baseImages
+      .slice(0, 8)
+      .map((img, idx) => ({ ...img, isPrimary: idx === 0 }));
+  }
+
+  // Parse JSON string arrays if sent via multipart/form-data
+  if (typeof updateData.facilities === 'string') {
+    try {
+      updateData.facilities = JSON.parse(updateData.facilities);
+    } catch {
+      updateData.facilities = updateData.facilities
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+  }
+
+  if (typeof updateData.rules === 'string') {
+    try {
+      updateData.rules = JSON.parse(updateData.rules);
+    } catch {
+      updateData.rules = updateData.rules
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
   }
 
   if (req.body.coordinates) {
     const coords = Array.isArray(req.body.coordinates)
       ? req.body.coordinates.map(Number)
-      : JSON.parse(req.body.coordinates);
+      : JSON.parse(req.body.coordinates).map(Number);
     updateData.location = {
       type: 'Point',
       coordinates: coords,
     };
+    delete updateData.coordinates;
   }
 
   listing = await Listing.findByIdAndUpdate(req.params.id, updateData, {

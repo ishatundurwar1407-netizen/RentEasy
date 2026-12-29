@@ -19,6 +19,7 @@ export const Badge = ({
     scarcity: 'bg-rose-600 text-white shadow-xs font-bold animate-pulse',
     warning: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800',
     orange: 'bg-orange-100 text-brand-orange dark:bg-orange-950/60 dark:text-orange-300 border border-orange-200 dark:border-orange-900',
+    featured: 'bg-orange-100 text-brand-orange dark:bg-orange-950/60 dark:text-orange-300 border border-orange-200 dark:border-orange-900 font-bold',
     neutral: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
   };
 

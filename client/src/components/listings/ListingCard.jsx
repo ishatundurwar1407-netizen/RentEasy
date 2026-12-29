@@ -89,7 +89,13 @@ export const ListingCard = ({
 
         {/* Top Badges & Actions */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10 pointer-events-none">
-          <div className="flex items-center gap-1.5 pointer-events-auto">
+          <div className="flex items-center gap-1.5 flex-wrap pointer-events-auto">
+            {listing.isFeatured && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wide bg-brand-orange text-white px-2 py-1 rounded-lg shadow-sm">
+                <Sparkles className="w-3 h-3" />
+                Featured
+              </span>
+            )}
             <span className="text-[11px] font-bold uppercase tracking-wide bg-slate-900/80 backdrop-blur-md text-white px-2.5 py-1 rounded-lg">
               {getCategoryLabel(listing.category)}
             </span>

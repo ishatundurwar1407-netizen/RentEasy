@@ -70,7 +70,7 @@ const getListingImage = (listing) => {
  * Provider Booking Requests management page (/provider/bookings).
  * Allows providers (and admins) to inspect incoming reservations and approve or reject them.
  */
-const ProviderBookingsPage = () => {
+const ProviderBookingsPage = ({ embedded = false }) => {
   const { user, isAdmin } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -204,7 +204,7 @@ const ProviderBookingsPage = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
+    <div className={embedded ? 'space-y-6' : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8'}>
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">

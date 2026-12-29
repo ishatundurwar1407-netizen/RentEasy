@@ -38,3 +38,6 @@ coverage/
 .temp/
 .cache/
 .mongodb_bin/
+
+# Local uploaded assets (dev / placeholder storage)
+server/uploads/

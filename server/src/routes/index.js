@@ -7,6 +7,8 @@ const bookingRoutes = require('./booking.routes');
 const chatRoutes = require('./chat.routes');
 const notificationRoutes = require('./notification.routes');
 const recommendationRoutes = require('./recommendation.routes');
+const providerRoutes = require('./provider.routes');
+const subscriptionRoutes = require('./subscription.routes');
 
 const router = express.Router();
 
@@ -19,5 +21,7 @@ router.use('/bookings', bookingRoutes);
 router.use('/chat', chatRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/recommendations', recommendationRoutes);
+router.use('/provider', providerRoutes);
+router.use('/subscriptions', subscriptionRoutes);
 
 module.exports = router;

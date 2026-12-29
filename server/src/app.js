@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -9,7 +10,11 @@ const ApiError = require('./utils/apiError');
 const app = express();
 
 // 1. Security & Header Middlewares
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // 2. CORS Setup
 const allowedOrigins = [
@@ -51,6 +56,9 @@ if (process.env.NODE_ENV === 'development') {
 // 4. Body Parsers
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// 4b. Static Local Uploads (used when Firebase Storage keys are placeholders)
+app.use('/uploads', express.static(path.join(__dirname, '..', 'uploads')));
 
 // 5. Root Welcome Route
 app.get('/', (req, res) => {

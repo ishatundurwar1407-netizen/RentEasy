@@ -21,8 +21,8 @@
 | **Phase 8** | Booking Lifecycle & Razorpay Token Payment Gateway | Completed | 100% |
 | **Phase 9** | Real-Time Chat (Socket.io) & WhatsApp Click-to-Chat | Completed | 100% |
 | **Phase 10** | Genuine Verified Reviews & Moderation Engine | Completed | 100% |
-| **Phase 11** | Dashboards (Student, Provider, and Admin) | In Progress | 50% |
-| **Phase 12** | Provider Monetization & Subscription Plans | Pending | 0% |
+| **Phase 11** | Dashboards (Student, Provider, and Admin) | In Progress | 70% |
+| **Phase 12** | Provider Monetization & Subscription Plans | Completed | 100% |
 | **Phase 13** | Personalized Recommendations & Community Forum | In Progress | 50% |
 | **Phase 14** | Customer Support, Ticketing, CSAT & Notifications | Pending | 0% |
 | **Phase 15** | SEO, PWA Offline Support, Accessibility & Dark Mode | Pending | 0% |
@@ -207,13 +207,17 @@
   - [x] "Profile and Preferences" form (budget range, preferred types, location, facilities, gender preference) saved to user profile + password update.
   - [x] "Referrals" section with unique code, share link, WhatsApp/copy actions, rewards counter, and activity table (`GET /api/v1/auth/referrals`).
   - [x] Linked from Navbar avatar menu (`/dashboard`, `?tab=saved`, `?tab=preferences`); `/student/dashboard` redirects to `/dashboard`.
-- [ ] **Provider Dashboard:**
-  - [ ] Listing Manager (Add new listing, edit price/photos, toggle active/pause).
-  - [ ] Real-time Bed/Room Availability inventory updater.
-  - [/] Incoming Booking Requests with one-click "Accept" or "Decline" (`/provider/bookings`, linked from avatar menu & notifications; API/build verified, browser verification awaiting Chrome remote debugging).
-  - [ ] In-App Chat Inbox.
-  - [ ] Earnings ledger and commission deduction breakdown.
-  - [ ] Subscription status card.
+- [x] **Provider Dashboard (`/provider`, provider-only protected):**
+  - [x] 9-item sidebar: Overview, My Listings, Availability, Booking Requests, Messages, Reviews, Earnings, Verification, Subscription.
+  - [x] Overview with stat cards (views, inquiries, bookings, earnings, average rating), verification & plan status cards, and top performing listings.
+  - [x] Listing Manager (`MyListingsTab.jsx` + `ListingFormModal.jsx`): create, edit, pause/resume, boost, and delete via a 5-step form (Basic Info, Location with Leaflet map pin picker, Facilities & Rules, Images, Price & Units) with local `/uploads` storage when Firebase keys are placeholders.
+  - [x] Real-time Bed/Room Availability inventory updater (`AvailabilityTab.jsx`) emitting Socket.io `availability_updated` and `room_availability` events.
+  - [x] Incoming Booking Requests reusing existing `/provider/bookings` (`ProviderBookingsPage.jsx` embedded inside dashboard, standalone route preserved for `provider`/`admin`).
+  - [x] In-App Chat Inbox (`MessagesTab.jsx` reused with provider-oriented labels) and Reviews tab (`ReviewsTab.jsx`) with inline owner reply via `POST /api/v1/reviews/:id/reply`.
+  - [x] Earnings report (`EarningsTab.jsx`) with Recharts monthly earnings bar chart, bookings-by-status pie chart, KPIs, and transaction ledger.
+  - [x] Verification status tracker (`VerificationTab.jsx`) with ID & property proof document upload (`pending`/`verified`/`rejected` with rejection reason).
+  - [x] Subscription center (`SubscriptionTab.jsx`) with Free (1 listing), Basic (5 listings + boost), Premium (unlimited + featured + analytics), plan comparison table, and MOCK Razorpay fallback.
+  - [x] Linked from Navbar provider avatar menu (`/provider`); `/provider/dashboard` redirects to `/provider`.
 - [ ] **Admin Dashboard:**
   - [ ] Listing verification approval desk.
   - [ ] Review moderation desk.
@@ -223,11 +227,12 @@
 
 ---
 
-### Phase 12: Provider Monetization & Subscription Plans
-- [ ] Implement 3 provider tiers: Free (₹0), Basic Partner (₹499/mo), Premium Partner (₹999/mo).
-- [ ] Integrate Razorpay Subscriptions / recurring billing for plans.
-- [ ] Implement featured listing booster (Basic & Premium listings highlighted at top of search).
-- [ ] Apply commission discounts based on active tier (e.g., ₹0 commission for Premium).
+### Phase 12: Provider Monetization & Subscription Plans [Completed]
+- [x] Implement 3 provider tiers: Free (₹0, 1 listing), Basic (₹499/mo, 5 listings + boost), Premium (₹999/mo, unlimited + featured placement + analytics).
+- [x] Integrate Razorpay subscription order & signature verification with automatic MOCK payment mode fallback when keys are placeholders.
+- [x] Implement backend plan limit enforcement on listing creation & reactivation (`subscription.service.js`).
+- [x] Implement featured listing ranking boost (`isFeatured: -1` across search sorts) and prominent `"Featured"` tag on `ListingCard.jsx`.
+- [x] Configure commission discount tiers (₹35 Free, ₹25 Basic, ₹0 Premium) in plan catalog and comparison table.
 
 ---
 
@@ -287,3 +292,5 @@
 | 2026-11-21 11:10 | Phase 8 & 9 | Built complete Booking, Payment, Real-Time Chat & Notification System: full booking lifecycle (`requested` -> `approved`/`rejected` -> `paid`/`completed` or `cancelled`), Razorpay order creation & signature verification with auto Mock Payment Mode fallback, atomic inventory decrement/restoration, platform commission calculation (₹35) & revenue reports, printable booking voucher (`window.print()`), Socket.io real-time chat modal (`ChatModal.jsx`) with live typing, online presence, image sharing & quick questions, in-app notification bell with unread badge counter in navbar (`NotificationDropdown.jsx`), multi-channel Nodemailer emails. Verified 10/10 automated tests (`npm run test:bookings`) and captured live headless Chrome screenshots. | Agent |
 | 2026-12-29 12:45 | Phase 5 & 11 | Fixed two known gaps: (1) Built Provider "Booking Requests" page (`client/src/pages/provider/ProviderBookingsPage.jsx`) at `/provider/bookings` with Approve/Reject actions, rejection reason modal, status filter tabs, search, KPI cards, and Socket.io auto-refresh; linked from avatar menu (`Navbar.jsx`) and provider booking notifications (`booking.controller.js`, `NotificationDropdown.jsx`); enabled `admin` access on `GET /api/v1/bookings/provider-requests` (`booking.routes.js`). (2) Fixed home search location filter (`listing.controller.js`, `ListingsPage.jsx`, `FilterSidebar.jsx`): treats `"Near MITAOE Campus, Alandi"` as no location filter and sorts by distance (`nearest`), matches other locations case-insensitively across `area`/`address`/`city` (supporting slash-separated values like `Dighi / Charholi`), fixes `pagination.total`/`pages` reading, and adds location filter chip. Client build, `listings.test.js` (12/12), `booking_chat_payment.test.js` (10/10), and API verification scripts passed. Live browser test blocked pending Chrome remote debugging (`DevToolsActivePort`). | Agent |
 | 2026-12-29 14:15 | Phase 11 & 13 | Built Student Dashboard at `/dashboard` (student-role-only protected, `/student/dashboard` redirects to `/dashboard`) with 8-item sidebar: Overview (`"Hello, [name]"`, stat cards, Recently Viewed row), My Bookings (status timeline, Pay for approved, Cancel modal, printable Receipt modal), Saved Listings, My Reviews (`GET /api/v1/reviews/my-reviews`), Messages (2-pane Socket.io inbox), Recommendations (hybrid scoring + "Why recommended" chips + "Because you viewed..."), Profile & Preferences (budget range, preferred types, location, facilities, gender preference), and Referrals (`GET /api/v1/auth/referrals`, unique code, share link, rewards counter). Created `server/src/services/recommendation.service.js`, `recommendation.controller.js`, `recommendation.routes.js`, added `optionalAuth` on `GET /api/v1/listings/:id`, validated `preferences.*` in `auth.validation.js`, updated `ListingCard.jsx` (`toggleSaved` fix, image object handling, reason chip), updated `Navbar.jsx` avatar links, prefills `?ref=` in `RegisterPage.jsx`, and documented scoring logic in `/docs/RECOMMENDATION.md`. No browser verification run per user request. | Agent |
+| 2026-12-29 15:05 | Phase 7, 11 & 12 | Built Provider Dashboard at `/provider` (provider-role-only protected, `/provider/dashboard` redirects to `/provider`) with 9-item sidebar: Overview (views, inquiries, bookings, earnings, average rating), My Listings (create/edit/pause/boost/delete via 5-step modal with Leaflet `LocationPinPicker` and local `/uploads` storage fallback), Availability (live units counter emitting Socket.io `availability_updated`), Booking Requests (reuses `ProviderBookingsPage`), Messages (reuses `MessagesTab`), Reviews (owner reply), Earnings (Recharts monthly bar chart & bookings-by-status pie chart), Verification (ID & property proof uploads, `pending`/`verified`/`rejected` with reason), and Subscription (Free: 1, Basic: 5 + boost, Premium: unlimited + featured + analytics, comparison table, MOCK payment fallback). Added `server/src/services/subscription.service.js`, `subscription.controller.js`, `subscription.routes.js`, `provider.controller.js`, `provider.routes.js`, static `/uploads` serving with cross-origin Helmet policy, `vite.config.js` `/uploads` proxy, `"Featured"` tag on `ListingCard.jsx`, ranking boost across search sorts, and backend plan limit enforcement. Verified `npm run build --prefix client`, `provider_dashboard.test.js` (9/9), `listings.test.js` (12/12), and `booking_chat_payment.test.js` (10/10). No browser verification run per user request. | Agent |
+| 2026-12-29 15:45 | Phase 12 | Hardened single-source-of-truth subscription resolution in `subscription.service.js` and `subscription.controller.js`: surfaced `isFallback`, `isExpired`, `previousTier`, and `expiredAt` instead of silently masking lapsed paid subs as active Free; marked replaced subscriptions `cancelled` instead of `expired`; synced all `SubscriptionPlan` fields (`name`, `features`, `commissionDiscount`); added active count & expiry note to 403 errors; added expired/over-quota banners in `SubscriptionTab.jsx`. Verified live create-listing API as demo provider (Basic 403 with 31/5 active; Premium 201 `isFeatured=true`), `provider_dashboard.test.js` (9/9), and `npm run build --prefix client`. | Agent |

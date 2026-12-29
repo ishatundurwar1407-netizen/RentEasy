@@ -33,8 +33,30 @@ const createListingValidation = [
     .notEmpty()
     .withMessage('Street address is required'),
   body('coordinates')
-    .isArray({ min: 2, max: 2 })
-    .withMessage('Coordinates must be an array of [longitude, latitude]'),
+    .custom((val) => {
+      let coords = val;
+      if (typeof val === 'string') {
+        try {
+          coords = JSON.parse(val);
+        } catch {
+          throw new Error('Coordinates must be a valid [longitude, latitude] array');
+        }
+      }
+      if (
+        !Array.isArray(coords) ||
+        coords.length !== 2 ||
+        Number.isNaN(Number(coords[0])) ||
+        Number.isNaN(Number(coords[1]))
+      ) {
+        throw new Error('Coordinates must be an array of [longitude, latitude]');
+      }
+      const lng = Number(coords[0]);
+      const lat = Number(coords[1]);
+      if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+        throw new Error('Coordinates must be valid [longitude, latitude] degrees');
+      }
+      return true;
+    }),
   body('genderType')
     .optional()
     .isIn(['boys', 'girls', 'co-ed', 'all'])

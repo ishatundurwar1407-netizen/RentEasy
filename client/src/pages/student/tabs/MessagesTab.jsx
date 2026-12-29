@@ -30,7 +30,14 @@ const formatDateShort = (value) => {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 };
 
-const MessagesTab = ({ user }) => {
+const MessagesTab = ({
+  user,
+  subtitle = 'Direct real-time inbox connected to RentEasy hosts.',
+  emptyDescription = "Open any listing and click 'Chat Host' to start a real-time conversation with the property owner.",
+  searchPlaceholder = 'Search hosts or listings...',
+  peerLabel = 'Host',
+  showBrowseButton = true,
+}) => {
   const currentUserId = user?.id || user?._id;
   const socket = getSocket();
 
@@ -212,11 +219,15 @@ const MessagesTab = ({ user }) => {
         <EmptyState
           icon={MessageSquare}
           title="No conversations yet"
-          description="Open any listing and click 'Chat Host' to start a real-time conversation with the property owner."
-          actionLabel="Browse Listings"
-          onAction={() => {
-            window.location.href = '/listings';
-          }}
+          description={emptyDescription}
+          actionLabel={showBrowseButton ? 'Browse Listings' : undefined}
+          onAction={
+            showBrowseButton
+              ? () => {
+                  window.location.href = '/listings';
+                }
+              : undefined
+          }
         />
       </div>
     );
@@ -227,7 +238,7 @@ const MessagesTab = ({ user }) => {
       <div>
         <h2 className="text-xl font-bold text-slate-900 dark:text-white">Messages</h2>
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          Direct real-time inbox connected to RentEasy hosts.
+          {subtitle}
         </p>
       </div>
 
@@ -245,7 +256,7 @@ const MessagesTab = ({ user }) => {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search hosts or listings..."
+                placeholder={searchPlaceholder}
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
               />
             </div>
@@ -414,7 +425,7 @@ const MessagesTab = ({ user }) => {
                   })
                 )}
                 {otherTyping && (
-                  <div className="text-xs text-slate-400 italic px-2">Host is typing...</div>
+                  <div className="text-xs text-slate-400 italic px-2">{peerLabel} is typing...</div>
                 )}
                 <div ref={messagesEndRef} />
               </div>

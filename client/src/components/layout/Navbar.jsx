@@ -68,7 +68,7 @@ const Navbar = () => {
 
   const getDashboardLink = () => {
     if (isAdmin) return '/admin/dashboard';
-    if (isProvider) return '/provider/dashboard';
+    if (isProvider) return '/provider';
     return '/dashboard';
   };
 
@@ -179,7 +179,7 @@ const Navbar = () => {
                 <div className="relative flex items-center gap-2" ref={dropdownRef}>
                   {isProvider && (
                     <Link
-                      to="/provider/dashboard"
+                      to="/provider"
                       className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl bg-brand-orange text-white hover:bg-brand-orangeHover shadow-xs transition-all"
                     >
                       <PlusCircle className="w-3.5 h-3.5" />
