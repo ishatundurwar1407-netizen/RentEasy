@@ -6,6 +6,7 @@ const connectDB = require('./config/db');
 const { initSocketManager } = require('./sockets/socketManager');
 
 const PORT = process.env.PORT || 5005;
+const HOST = process.env.HOST || '0.0.0.0';
 const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 
 // Create HTTP server
@@ -33,8 +34,8 @@ app.set('io', io);
 
 // Start server listening immediately, connect to DB asynchronously
 const startServer = () => {
-  server.listen(PORT, '127.0.0.1', () => {
-    console.log(`🚀 RentEasy API Server listening on port ${PORT} [${process.env.NODE_ENV || 'development'}]`);
+  server.listen(PORT, HOST, () => {
+    console.log(`🚀 RentEasy API Server listening on http://${HOST}:${PORT} [${process.env.NODE_ENV || 'development'}]`);
     console.log(`🔗 Health Check: http://localhost:${PORT}/api/v1/health`);
     console.log(`📡 WebSocket ready on port ${PORT}`);
   });

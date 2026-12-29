@@ -41,3 +41,9 @@ coverage/
 
 # Local uploaded assets (dev / placeholder storage)
 server/uploads/
+
+.env
+.env.local
+server/.env
+client/.env
+node_modules
