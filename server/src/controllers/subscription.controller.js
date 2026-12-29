@@ -159,7 +159,8 @@ const verifySubscriptionPayment = asyncHandler(async (req, res, next) => {
     return next(new ApiError(404, 'Subscription plan not found.'));
   }
 
-  const mockActive = isMockPaymentMode() || isMock === true;
+  // Never allow client-supplied isMock flag to bypass payment verification
+  const mockActive = isMockPaymentMode();
   let finalPaymentId = razorpayPaymentId;
 
   if (mockActive) {
@@ -169,11 +170,17 @@ const verifySubscriptionPayment = asyncHandler(async (req, res, next) => {
       return next(new ApiError(400, 'Missing Razorpay payment verification fields.'));
     }
     const expectedSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || '')
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
       .digest('hex');
 
-    if (expectedSignature !== razorpaySignature) {
+    const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+    const providedBuf = Buffer.from(String(razorpaySignature), 'utf8');
+    const signaturesMatch =
+      expectedBuf.length === providedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+    if (!signaturesMatch) {
       return next(new ApiError(400, 'Invalid payment signature. Subscription activation aborted.'));
     }
   }

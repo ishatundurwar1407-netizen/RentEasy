@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="55%" stop-color="#1E3A8A"/>
+      <stop offset="100%" stop-color="#1D4ED8"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F26A2A"/>
+      <stop offset="100%" stop-color="#FB923C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1050" cy="120" r="220" fill="#F26A2A" fill-opacity="0.14"/>
+  <circle cx="150" cy="540" r="180" fill="#60A5FA" fill-opacity="0.12"/>
+  <rect x="80" y="90" width="76" height="76" rx="20" fill="#FFFFFF" fill-opacity="0.14"/>
+  <path d="M98 130L118 112L138 130" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M104 128V148H132V128" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="113" y="136" width="10" height="12" rx="2" fill="#F26A2A"/>
+  <text x="176" y="144" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="48" font-weight="800" fill="#FFFFFF">Rent<tspan fill="#F26A2A">Easy</tspan></text>
+  <text x="80" y="255" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="56" font-weight="800" fill="#FFFFFF">Verified Student Housing</text>
+  <text x="80" y="325" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="56" font-weight="800" fill="#FFFFFF">&amp; Campus Services in Alandi</text>
+  <text x="80" y="395" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="28" font-weight="500" fill="#CBD5E1">PGs, Hostels, Flats, Messes, Laundry &amp; Shuttles near MITAOE Pune</text>
+  <rect x="80" y="460" width="230" height="58" rx="14" fill="url(#accent)"/>
+  <text x="195" y="498" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">Zero Brokerage</text>
+  <rect x="334" y="460" width="250" height="58" rx="14" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.25"/>
+  <text x="459" y="498" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" fill="#FFFFFF">Verified Reviews</text>
+  <rect x="608" y="460" width="240" height="58" rx="14" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.25"/>
+  <text x="728" y="498" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="600" fill="#FFFFFF">Instant Booking</text>
+  <text x="80" y="575" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="20" font-weight="500" fill="#94A3B8">renteasy.in</text>
+</svg>

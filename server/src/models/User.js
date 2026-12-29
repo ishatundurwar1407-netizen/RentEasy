@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
+const { getJwtSecret, JWT_OPTIONS } = require('../config/jwt');
 
 /**
  * RentEasy User Schema
@@ -194,10 +195,12 @@ userSchema.methods.generateAuthToken = function () {
     name: this.name,
   };
 
-  const secret = process.env.JWT_SECRET || 'renteasy_dev_jwt_secret_secure_key_12345';
   const expiresIn = process.env.JWT_EXPIRES_IN || '7d';
-
-  return jwt.sign(payload, secret, { expiresIn });
+  return jwt.sign(payload, getJwtSecret(), {
+    expiresIn,
+    issuer: JWT_OPTIONS.issuer,
+    algorithm: JWT_OPTIONS.algorithms[0],
+  });
 };
 
 /**

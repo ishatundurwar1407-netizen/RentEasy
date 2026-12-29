@@ -1,0 +1,56 @@
+{
+  "name": "RentEasy — Student Housing & Local Services",
+  "short_name": "RentEasy",
+  "description": "Find verified PGs, hostels, rooms, messes, laundry, and campus shuttles near MITAOE in Alandi, Pune with zero brokerage.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#1D4ED8",
+  "background_color": "#0F172A",
+  "lang": "en-IN",
+  "categories": ["lifestyle", "education", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Explore Stays",
+      "short_name": "Listings",
+      "description": "Browse verified PGs, hostels & flats near MITAOE",
+      "url": "/listings",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Campus Services",
+      "short_name": "Services",
+      "description": "Find messes, laundry, shuttles & clinics",
+      "url": "/services",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Help Center",
+      "short_name": "Help",
+      "description": "FAQs and support desk",
+      "url": "/help",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

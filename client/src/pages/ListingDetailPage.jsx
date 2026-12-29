@@ -273,11 +273,13 @@ const ListingDetailPage = () => {
 
   return (
     <div className="min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-24 lg:pb-16">
-      {/* JSON-LD Structured Data for Search Engine Crawlers */}
+      {/* JSON-LD Structured Data for Search Engine Crawlers (escaped against script breakout XSS) */}
       {jsonLdData && (
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdData) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLdData).replace(/</g, '\\u003c'),
+          }}
         />
       )}
 

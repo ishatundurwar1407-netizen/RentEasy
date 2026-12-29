@@ -123,6 +123,7 @@ communityPostSchema.index({ area: 1 });
 communityPostSchema.index({ college: 1 });
 communityPostSchema.index({ isHidden: 1 });
 communityPostSchema.index({ createdAt: -1 });
+communityPostSchema.index({ isHidden: 1, isPinned: -1, createdAt: -1 });
 
 const CommunityPost = mongoose.model('CommunityPost', communityPostSchema);
 

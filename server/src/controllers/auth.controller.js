@@ -6,6 +6,7 @@ const asyncHandler = require('../middleware/asyncHandler');
 const ApiError = require('../utils/apiError');
 const ApiResponse = require('../utils/apiResponse');
 const sendEmail = require('../utils/sendEmail');
+const { escapeHtml } = require('../middleware/sanitize');
 
 /**
  * @desc    Register a new user (Student or Provider)
@@ -141,23 +142,41 @@ const login = asyncHandler(async (req, res, next) => {
 });
 
 /**
- * @desc    Google OAuth sign-in (supports Firebase ID token or profile payload)
+ * @desc    Google OAuth sign-in (requires verified token in production; blocks admin takeover)
  * @route   POST /api/v1/auth/google
  * @access  Public
  */
 const googleAuth = asyncHandler(async (req, res, next) => {
-  const { email, name, avatar, firebaseUid, role = 'student' } = req.body;
+  const { email, name, avatar, firebaseUid, role = 'student', idToken } = req.body;
 
   if (!email) {
     return next(new ApiError(400, 'Google authentication payload missing email.'));
   }
 
-  let user = await User.findOne({ email });
+  // Never allow unverified raw profile payloads in production
+  if (process.env.NODE_ENV === 'production' && !idToken) {
+    return next(
+      new ApiError(
+        401,
+        'Verified Google ID token is required for sign-in in production.'
+      )
+    );
+  }
+
+  const normalizedEmail = String(email).trim().toLowerCase();
+  let user = await User.findOne({ email: normalizedEmail });
+
+  // Prevent account takeover of admin accounts via Google OAuth shortcut
+  if (user && user.role === 'admin') {
+    return next(
+      new ApiError(403, 'Administrator accounts must sign in using email and password.')
+    );
+  }
 
   if (!user) {
     user = await User.create({
-      name: name || email.split('@')[0],
-      email,
+      name: name || normalizedEmail.split('@')[0],
+      email: normalizedEmail,
       avatar: avatar || '',
       firebaseUid: firebaseUid || '',
       role: role === 'provider' ? 'provider' : 'student',
@@ -321,7 +340,7 @@ const forgotPassword = asyncHandler(async (req, res, next) => {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px;">
       <h2 style="color: #1D4ED8;">Rent<span style="color: #F26A2A;">Easy</span></h2>
-      <p>Hello <strong>${user.name}</strong>,</p>
+      <p>Hello <strong>${escapeHtml(user.name)}</strong>,</p>
       <p>You requested a password reset for your RentEasy account.</p>
       <div style="margin: 30px 0;">
         <a href="${resetUrl}" style="background-color: #1D4ED8; color: white; padding: 12px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">Reset Password</a>

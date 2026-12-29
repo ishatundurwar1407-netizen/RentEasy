@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const asyncHandler = require('./asyncHandler');
 const ApiError = require('../utils/apiError');
 const User = require('../models/User');
+const { getJwtSecret, JWT_OPTIONS } = require('../config/jwt');
 
 /**
  * Protect routes: Verifies JWT token and attaches current user to `req.user`.
@@ -11,9 +12,9 @@ const protect = asyncHandler(async (req, res, next) => {
 
   if (
     req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
+    req.headers.authorization.startsWith('Bearer ')
   ) {
-    token = req.headers.authorization.split(' ')[1];
+    token = req.headers.authorization.slice(7).trim();
   }
 
   if (!token) {
@@ -23,8 +24,14 @@ const protect = asyncHandler(async (req, res, next) => {
   }
 
   try {
-    const secret = process.env.JWT_SECRET || 'renteasy_dev_jwt_secret_secure_key_12345';
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: JWT_OPTIONS.algorithms,
+      issuer: JWT_OPTIONS.issuer,
+    });
+
+    if (!decoded || !decoded.id) {
+      return next(new ApiError(401, 'Invalid authentication token payload.'));
+    }
 
     const user = await User.findById(decoded.id);
     if (!user) {
@@ -82,15 +89,18 @@ const optionalAuth = async (req, res, next) => {
     let token;
     if (
       req.headers.authorization &&
-      req.headers.authorization.startsWith('Bearer')
+      req.headers.authorization.startsWith('Bearer ')
     ) {
-      token = req.headers.authorization.split(' ')[1];
+      token = req.headers.authorization.slice(7).trim();
     }
 
     if (!token) return next();
 
-    const secret = process.env.JWT_SECRET || 'renteasy_dev_jwt_secret_secure_key_12345';
-    const decoded = jwt.verify(token, secret);
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: JWT_OPTIONS.algorithms,
+      issuer: JWT_OPTIONS.issuer,
+    });
+    if (!decoded || !decoded.id) return next();
     const user = await User.findById(decoded.id);
     if (user && !user.isBlocked) {
       req.user = user;

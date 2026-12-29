@@ -68,6 +68,8 @@ const ListingGallery = ({ images = [], title = 'Property Image' }) => {
           <img
             src={displayImages[0]}
             alt={`${title} - Main photo`}
+            fetchPriority="high"
+            decoding="async"
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
@@ -92,6 +94,8 @@ const ListingGallery = ({ images = [], title = 'Property Image' }) => {
               <img
                 src={imgUrl}
                 alt={`${title} - Photo ${idx + 1}`}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
               />
               <div className="absolute inset-0 bg-black/10 group-hover:bg-black/0 transition-colors" />
@@ -236,7 +240,7 @@ const ListingGallery = ({ images = [], title = 'Property Image' }) => {
                       : 'opacity-50 hover:opacity-80'
                   }`}
                 >
-                  <img src={img} alt="thumbnail" className="w-full h-full object-cover" />
+                  <img src={img} alt={`${title} thumbnail ${idx + 1}`} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                 </button>
               ))}
             </div>

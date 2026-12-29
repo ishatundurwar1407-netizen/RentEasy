@@ -5,6 +5,7 @@ const ApiResponse = require('../utils/apiResponse');
 const ApiError = require('../utils/apiError');
 const asyncHandler = require('../middleware/asyncHandler');
 const notify = require('../utils/notify');
+const { invalidateListingCache } = require('../utils/cache');
 const { getPlatformCommission } = require('../services/subscription.service');
 
 // Helper to determine if running in Mock Payment Mode
@@ -53,13 +54,22 @@ const createBooking = asyncHandler(async (req, res, next) => {
 
   const commissionAmount = await getPlatformCommission(); // Dynamic platform commission (INR 20-50)
 
+  const parsedTokenAmount = Number(tokenAmount);
+  const parsedDuration = Number(duration);
+  if (!Number.isFinite(parsedTokenAmount) || parsedTokenAmount < 100 || parsedTokenAmount > 50000) {
+    return next(new ApiError(400, 'Token advance amount must be between ₹100 and ₹50,000.'));
+  }
+  if (!Number.isFinite(parsedDuration) || parsedDuration < 1 || parsedDuration > 36) {
+    return next(new ApiError(400, 'Stay duration must be between 1 and 36 units.'));
+  }
+
   const booking = await Booking.create({
     student: studentId,
     listing: listingId,
     provider: listing.provider._id || listing.provider,
     checkInDate: new Date(checkInDate),
-    duration: Number(duration) || 1,
-    tokenAmount: Number(tokenAmount) || 1000,
+    duration: Math.round(parsedDuration),
+    tokenAmount: Math.round(parsedTokenAmount),
     commissionAmount,
     status: 'requested',
     notes,
@@ -328,7 +338,16 @@ const verifyPayment = asyncHandler(async (req, res, next) => {
     return next(new ApiError(403, 'Unauthorized.'));
   }
 
-  const mockActive = isMockPaymentMode() || isMock === true;
+  if (booking.status === 'paid' || booking.status === 'completed') {
+    return next(new ApiError(400, 'This booking has already been paid and confirmed.'));
+  }
+
+  if (booking.status === 'rejected' || booking.status === 'cancelled') {
+    return next(new ApiError(400, `Cannot verify payment for a ${booking.status} booking.`));
+  }
+
+  // Never trust client-supplied isMock flag; only server configuration enables mock payments.
+  const mockActive = isMockPaymentMode();
 
   if (mockActive) {
     // Validate mock payment
@@ -342,13 +361,22 @@ const verifyPayment = asyncHandler(async (req, res, next) => {
       paidAt: new Date(),
     };
   } else {
-    // Real HMAC verification
+    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+      return next(new ApiError(400, 'Missing Razorpay payment verification fields.'));
+    }
+    // Real HMAC verification with timing-safe comparison
     const expectedSignature = crypto
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET || '')
       .update(`${razorpayOrderId}|${razorpayPaymentId}`)
       .digest('hex');
 
-    if (expectedSignature !== razorpaySignature) {
+    const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+    const providedBuf = Buffer.from(String(razorpaySignature), 'utf8');
+    const signaturesMatch =
+      expectedBuf.length === providedBuf.length &&
+      crypto.timingSafeEqual(expectedBuf, providedBuf);
+
+    if (!signaturesMatch) {
       return next(new ApiError(400, 'Invalid payment signature. Payment verification failed.'));
     }
 
@@ -362,9 +390,11 @@ const verifyPayment = asyncHandler(async (req, res, next) => {
     };
   }
 
-  // Update booking status & record commission
+  // Update booking status while preserving dynamic platform commission set at creation
   booking.status = 'paid';
-  booking.commissionAmount = 35; // Recorded platform commission
+  if (booking.commissionAmount === undefined || booking.commissionAmount === null) {
+    booking.commissionAmount = await getPlatformCommission();
+  }
   await booking.save();
 
   // Atomically decrement available units on listing
@@ -373,6 +403,7 @@ const verifyPayment = asyncHandler(async (req, res, next) => {
     { $inc: { availableUnits: -1 } },
     { new: true }
   );
+  invalidateListingCache();
 
   const io = req.app.get('io');
   if (io && updatedListing) {
@@ -463,6 +494,7 @@ const cancelBooking = asyncHandler(async (req, res, next) => {
       { _id: booking.listing._id },
       { $inc: { availableUnits: 1 } }
     );
+    invalidateListingCache();
 
     const io = req.app.get('io');
     if (io) {

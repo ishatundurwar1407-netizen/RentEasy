@@ -83,11 +83,12 @@ const bookingSchema = new mongoose.Schema(
   }
 );
 
-// Indexes
-bookingSchema.index({ student: 1 });
-bookingSchema.index({ provider: 1 });
+// Indexes (including compound indexes for hot dashboards & duplicate checks)
+bookingSchema.index({ student: 1, createdAt: -1 });
+bookingSchema.index({ provider: 1, createdAt: -1 });
+bookingSchema.index({ student: 1, listing: 1, status: 1 });
 bookingSchema.index({ listing: 1 });
-bookingSchema.index({ status: 1 });
+bookingSchema.index({ status: 1, createdAt: -1 });
 
 // Generate unique booking code before validation
 bookingSchema.pre('validate', function (next) {

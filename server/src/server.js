@@ -11,10 +11,15 @@ const CLIENT_URL = process.env.CLIENT_URL || 'http://localhost:5173';
 // Create HTTP server
 const server = http.createServer(app);
 
-// Initialize Socket.io
+// Initialize Socket.io with same strict CORS rules as Express
 const io = new Server(server, {
   cors: {
-    origin: [CLIENT_URL, 'http://localhost:5174', 'http://127.0.0.1:5173'],
+    origin: (origin, callback) => {
+      if (app.isOriginAllowed(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin not allowed by Socket.io CORS'));
+    },
     methods: ['GET', 'POST'],
     credentials: true
   }

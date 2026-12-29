@@ -82,18 +82,82 @@ const verificationUpload = multer({
 });
 
 /**
+ * Validates file contents against known magic-byte signatures so renamed scripts,
+ * SVGs, or HTML files cannot bypass extension and MIME checks.
+ * @param {Buffer} buffer - Uploaded file buffer
+ * @param {string} mimeType - Declared MIME type
+ * @returns {boolean} True if buffer header matches an allowed format
+ */
+const hasValidMagicBytes = (buffer, mimeType) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return false;
+
+  // JPEG: FF D8 FF
+  const isJpeg = buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  const isPng =
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a;
+  // WebP: RIFF....WEBP
+  const isWebp =
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+  // AVIF: ....ftypavif / ....ftypavis / ....ftypmif1
+  const isAvif =
+    buffer.subarray(4, 8).toString('ascii') === 'ftyp' &&
+    ['avif', 'avis', 'mif1'].includes(buffer.subarray(8, 12).toString('ascii'));
+  // PDF: %PDF-
+  const isPdf = buffer.subarray(0, 5).toString('ascii') === '%PDF-';
+
+  const normalizedMime = (mimeType || '').toLowerCase();
+  if (normalizedMime === 'image/jpeg' || normalizedMime === 'image/jpg') return isJpeg;
+  if (normalizedMime === 'image/png') return isPng;
+  if (normalizedMime === 'image/webp') return isWebp;
+  if (normalizedMime === 'image/avif') return isAvif;
+  if (normalizedMime === 'application/pdf') return isPdf;
+  return false;
+};
+
+/**
  * Persists a buffer file to local disk under /uploads/<subDir> and returns its public path.
+ * Verifies magic bytes and prevents directory traversal.
  * @param {Object} file - Multer file object with buffer, originalname, mimetype
  * @param {string} subDir - Subdirectory inside server/uploads
  * @returns {string} Relative URL path starting with /uploads/
  */
 const saveBufferLocally = (file, subDir) => {
-  const targetDir = path.join(UPLOADS_ROOT, subDir);
+  if (!['listings', 'verification'].includes(subDir)) {
+    throw new ApiError(400, 'Invalid upload destination.');
+  }
+
+  if (!hasValidMagicBytes(file.buffer, file.mimetype)) {
+    throw new ApiError(
+      400,
+      'Uploaded file content does not match a valid image or PDF format.'
+    );
+  }
+
+  const targetDir = path.resolve(UPLOADS_ROOT, subDir);
+  if (!targetDir.startsWith(path.resolve(UPLOADS_ROOT) + path.sep)) {
+    throw new ApiError(400, 'Invalid upload path.');
+  }
   ensureDir(targetDir);
 
-  const rawExt = path.extname(file.originalname || '').toLowerCase();
-  const safeExt = rawExt && /^\.[a-z0-9]{1,5}$/.test(rawExt) ? rawExt : '.bin';
-  const filename = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${safeExt}`;
+  const mimeExtMap = {
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/avif': '.avif',
+    'application/pdf': '.pdf',
+  };
+  const safeExt = mimeExtMap[(file.mimetype || '').toLowerCase()] || '.bin';
+  const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${safeExt}`;
   const fullPath = path.join(targetDir, filename);
 
   fs.writeFileSync(fullPath, file.buffer);

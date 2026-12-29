@@ -6,10 +6,15 @@ const asyncHandler = require('../middleware/asyncHandler');
 const ApiError = require('../utils/apiError');
 const ApiResponse = require('../utils/apiResponse');
 const { processUploadedImages } = require('../utils/fileUpload');
+const { QueryCache, queryCache, invalidateListingCache } = require('../utils/cache');
 const {
   enforceListingLimit,
   getProviderSubscriptionSummary,
 } = require('../services/subscription.service');
+
+// Safe public provider field projection (excludes passwordHash, tokens, and KYC docs)
+const PUBLIC_PROVIDER_FIELDS =
+  'name phone avatar isVerified providerDetails.businessName providerDetails.verificationStatus';
 
 // Default landmark: MITAOE Alandi coordinates [longitude, latitude]
 const MITAOE_COORDINATES = [73.8912, 18.6756];
@@ -189,8 +194,21 @@ const getListings = asyncHandler(async (req, res, next) => {
   const effectiveSort = sort || (isNearMitaoeLocation(location) ? 'nearest' : 'newest');
 
   const pageNum = Math.max(1, parseInt(page, 10));
-  const limitNum = Math.max(1, parseInt(limit, 10));
+  const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 12));
   const skip = (pageNum - 1) * limitNum;
+
+  const cacheKey = QueryCache.buildKey('listings:search', {
+    ...req.query,
+    page: pageNum,
+    limit: limitNum,
+    sort: effectiveSort,
+  });
+  const cachedPayload = queryCache.get(cacheKey);
+  if (cachedPayload) {
+    res.setHeader('X-Cache', 'HIT');
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+    return ApiResponse.success(res, cachedPayload, 'Listings retrieved successfully (cached)');
+  }
 
   const matchQuery = buildMatchQuery(req.query);
 
@@ -241,6 +259,14 @@ const getListings = asyncHandler(async (req, res, next) => {
       {
         $project: {
           'provider.passwordHash': 0,
+          'provider.resetPasswordToken': 0,
+          'provider.resetPasswordExpire': 0,
+          'provider.firebaseUid': 0,
+          'provider.email': 0,
+          'provider.savedListings': 0,
+          'provider.providerDetails.idDocumentUrl': 0,
+          'provider.providerDetails.propertyProofUrl': 0,
+          'provider.providerDetails.gstNumber': 0,
           'provider.__v': 0,
         },
       },
@@ -265,17 +291,22 @@ const getListings = asyncHandler(async (req, res, next) => {
     const total = results[0]?.metadata[0]?.total || 0;
     const listings = results[0]?.data || [];
 
+    const payload = {
+      listings,
+      pagination: {
+        total,
+        page: pageNum,
+        pages: Math.ceil(total / limitNum) || 1,
+        limit: limitNum,
+      },
+    };
+    queryCache.set(cacheKey, payload, 60 * 1000);
+    res.setHeader('X-Cache', 'MISS');
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+
     return ApiResponse.success(
       res,
-      {
-        listings,
-        pagination: {
-          total,
-          page: pageNum,
-          pages: Math.ceil(total / limitNum) || 1,
-          limit: limitNum,
-        },
-      },
+      payload,
       'Listings retrieved successfully with spatial calculations'
     );
   }
@@ -285,26 +316,30 @@ const getListings = asyncHandler(async (req, res, next) => {
     sortCriteria = { isFeatured: -1, distanceFromCollege: 1 };
   }
 
-  const total = await Listing.countDocuments(matchQuery);
-  const listings = await Listing.find(matchQuery)
-    .sort(sortCriteria)
-    .skip(skip)
-    .limit(limitNum)
-    .populate('provider', 'name email phone avatar isVerified providerDetails');
+  const [total, listings] = await Promise.all([
+    Listing.countDocuments(matchQuery),
+    Listing.find(matchQuery)
+      .sort(sortCriteria)
+      .skip(skip)
+      .limit(limitNum)
+      .populate('provider', PUBLIC_PROVIDER_FIELDS)
+      .lean(),
+  ]);
 
-  return ApiResponse.success(
-    res,
-    {
-      listings,
-      pagination: {
-        total,
-        page: pageNum,
-        pages: Math.ceil(total / limitNum) || 1,
-        limit: limitNum,
-      },
+  const payload = {
+    listings,
+    pagination: {
+      total,
+      page: pageNum,
+      pages: Math.ceil(total / limitNum) || 1,
+      limit: limitNum,
     },
-    'Listings retrieved successfully'
-  );
+  };
+  queryCache.set(cacheKey, payload, 60 * 1000);
+  res.setHeader('X-Cache', 'MISS');
+  res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+
+  return ApiResponse.success(res, payload, 'Listings retrieved successfully');
 });
 
 /**
@@ -319,12 +354,12 @@ const getListingById = asyncHandler(async (req, res, next) => {
   if (id.match(/^[0-9a-fA-F]{24}$/)) {
     listing = await Listing.findById(id).populate(
       'provider',
-      'name email phone avatar isVerified providerDetails'
+      PUBLIC_PROVIDER_FIELDS
     );
   } else {
     listing = await Listing.findOne({ slug: id }).populate(
       'provider',
-      'name email phone avatar isVerified providerDetails'
+      PUBLIC_PROVIDER_FIELDS
     );
   }
 
@@ -496,6 +531,7 @@ const createListing = asyncHandler(async (req, res, next) => {
   }
 
   const listing = await Listing.create(listingData);
+  invalidateListingCache();
 
   return ApiResponse.created(res, { listing }, 'Listing created successfully');
 });
@@ -609,6 +645,7 @@ const updateListing = asyncHandler(async (req, res, next) => {
     new: true,
     runValidators: true,
   });
+  invalidateListingCache();
 
   return ApiResponse.success(res, { listing }, 'Listing updated successfully');
 });
@@ -631,6 +668,7 @@ const deleteListing = asyncHandler(async (req, res, next) => {
 
   listing.status = 'archived';
   await listing.save();
+  invalidateListingCache();
 
   return ApiResponse.success(res, null, 'Listing archived successfully');
 });
@@ -699,6 +737,7 @@ const updateListingAvailability = asyncHandler(async (req, res, next) => {
   }
 
   await listing.save();
+  invalidateListingCache();
 
   let badge = 'Immediate Move-in Available';
   if (listing.availableUnits === 0) {
@@ -779,15 +818,29 @@ const toggleSaveListing = asyncHandler(async (req, res, next) => {
  * @access  Public
  */
 const getFeaturedListings = asyncHandler(async (req, res, next) => {
+  const cacheKey = 'listings:featured';
+  const cached = queryCache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    return ApiResponse.success(res, cached, 'Featured listings retrieved (cached)');
+  }
+
   const featured = await Listing.find({
     status: 'active',
     verificationStatus: 'verified',
   })
     .sort({ isFeatured: -1, avgRating: -1, reviewCount: -1 })
     .limit(8)
-    .populate('provider', 'name avatar isVerified');
+    .populate('provider', 'name avatar isVerified')
+    .lean();
 
-  return ApiResponse.success(res, { listings: featured }, 'Featured listings retrieved');
+  const payload = { listings: featured };
+  queryCache.set(cacheKey, payload, 120 * 1000);
+  res.setHeader('X-Cache', 'MISS');
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+
+  return ApiResponse.success(res, payload, 'Featured listings retrieved');
 });
 
 /**
@@ -796,6 +849,14 @@ const getFeaturedListings = asyncHandler(async (req, res, next) => {
  * @access  Public
  */
 const getCategoryStats = asyncHandler(async (req, res, next) => {
+  const cacheKey = 'listings:categories';
+  const cached = queryCache.get(cacheKey);
+  if (cached) {
+    res.setHeader('X-Cache', 'HIT');
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    return ApiResponse.success(res, cached, 'Category statistics retrieved (cached)');
+  }
+
   const stats = await Listing.aggregate([
     { $match: { status: 'active' } },
     {
@@ -826,7 +887,12 @@ const getCategoryStats = asyncHandler(async (req, res, next) => {
     }
   });
 
-  return ApiResponse.success(res, { categories: categoryMap }, 'Category statistics retrieved');
+  const payload = { categories: categoryMap };
+  queryCache.set(cacheKey, payload, 120 * 1000);
+  res.setHeader('X-Cache', 'MISS');
+  res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+
+  return ApiResponse.success(res, payload, 'Category statistics retrieved');
 });
 
 module.exports = {

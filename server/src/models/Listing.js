@@ -219,6 +219,10 @@ const listingSchema = new mongoose.Schema(
 // Indexes
 listingSchema.index({ location: '2dsphere' });
 listingSchema.index({ category: 1, status: 1 });
+listingSchema.index({ status: 1, category: 1, price: 1 });
+listingSchema.index({ status: 1, verificationStatus: 1, isFeatured: -1, avgRating: -1 });
+listingSchema.index({ status: 1, isFeatured: -1, createdAt: -1 });
+listingSchema.index({ status: 1, isFeatured: -1, distanceFromCollege: 1 });
 listingSchema.index({ price: 1 });
 listingSchema.index({ avgRating: -1 });
 listingSchema.index({ verificationStatus: 1 });

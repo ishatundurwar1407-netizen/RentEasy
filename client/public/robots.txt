@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /provider
+Disallow: /profile
+Disallow: /reset-password
+Disallow: /api/
+
+Sitemap: https://renteasy.in/sitemap.xml

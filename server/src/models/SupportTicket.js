@@ -60,8 +60,8 @@ const supportTicketSchema = new mongoose.Schema(
 );
 
 // Indexes
-supportTicketSchema.index({ user: 1 });
-supportTicketSchema.index({ status: 1 });
+supportTicketSchema.index({ user: 1, createdAt: -1 });
+supportTicketSchema.index({ status: 1, createdAt: -1 });
 supportTicketSchema.index({ priority: 1 });
 
 // Generate ticket code before validation

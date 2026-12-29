@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { invalidateListingCache } = require('../utils/cache');
 
 /**
  * RentEasy Review Schema
@@ -75,9 +76,9 @@ const reviewSchema = new mongoose.Schema(
   }
 );
 
-// Indexes
-reviewSchema.index({ listing: 1 });
-reviewSchema.index({ user: 1 });
+// Indexes (compound indexes for listing reviews, avgRating agg & user history)
+reviewSchema.index({ listing: 1, isHidden: 1, createdAt: -1 });
+reviewSchema.index({ user: 1, createdAt: -1 });
 reviewSchema.index({ rating: -1 });
 reviewSchema.index({ isHidden: 1 });
 
@@ -110,6 +111,7 @@ reviewSchema.statics.calculateAverageRating = async function (listingId) {
       reviewCount: 0,
     });
   }
+  invalidateListingCache();
 };
 
 reviewSchema.post('save', function () {

@@ -10,7 +10,10 @@ const errorHandler = (err, req, res, next) => {
   // Convert generic Error to ApiError if not already
   if (!(error instanceof ApiError)) {
     const statusCode = error.statusCode || (error.name === 'ValidationError' ? 400 : 500);
-    const message = error.message || 'Internal Server Error';
+    const isProd500 = process.env.NODE_ENV === 'production' && statusCode >= 500;
+    const message = isProd500
+      ? 'Internal Server Error'
+      : error.message || 'Internal Server Error';
     error = new ApiError(statusCode, message, error.errors || [], err.stack);
   }
 
